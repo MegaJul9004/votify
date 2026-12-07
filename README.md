@@ -75,8 +75,12 @@ Unter **Authentication → Providers → Email** kannst du festlegen, ob Nutzer 
 
 #### Google Login
 1. Erstelle in der [Google Cloud Console](https://console.cloud.google.com/) einen OAuth-2.0-Client (Webanwendung).
-2. Autorisierte Weiterleitungs-URI: `https://<dein-projekt>.supabase.co/auth/v1/callback`
-3. Client-ID & Client-Secret in Supabase unter **Authentication → Providers → Google** eintragen.
+2. **Autorisierte JavaScript-Quellen** (für direkten Login über deine eigene Domain per Google Identity Services):
+   - `https://votify.rautys.de` *(bzw. deine Produktions-Domain)*
+   - `http://localhost:3000` und `http://localhost` *(für lokale Entwicklung)*
+3. **Autorisierte Weiterleitungs-URI** (Fallback): `https://<dein-projekt>.supabase.co/auth/v1/callback`
+4. Client-ID & Client-Secret in Supabase unter **Authentication → Providers → Google** eintragen.
+5. Trage zusätzlich `NEXT_PUBLIC_GOOGLE_CLIENT_ID=<deine-google-client-id>` in `.env.local` (bzw. in Vercel unter *Environment Variables*) ein. Solange diese Variable leer ist, greift automatisch der klassische OAuth-Redirect-Fallback.
 
 #### Apple Login
 > **Hinweis:** Erfordert einen kostenpflichtigen **Apple Developer Account**.
