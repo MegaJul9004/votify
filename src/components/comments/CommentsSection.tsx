@@ -3,11 +3,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  Ban,
+  Check,
   CornerUpLeft,
   Lock,
   MessageCircle,
   MessagesSquare,
+  Pencil,
   Send,
+  Trash2,
   Users,
 } from "lucide-react";
 import type { PollOption } from "@/types/database";
@@ -15,10 +19,12 @@ import { createClient } from "@/lib/supabase/client";
 import { formatRelativeTime, getOptionColor } from "@/lib/poll-utils";
 import { getInitials } from "@/components/app-shell/nav-items";
 import {
+  EditComposerBar,
   QuotedMessageBubble,
   ReplyComposerBar,
   scrollToQuotedElement,
   useSwipeToReply,
+  type EditTarget,
   type ReplyTarget,
 } from "@/components/chat/ReplyPreview";
 import { Button } from "@/components/ui/Button";
@@ -29,6 +35,8 @@ interface CommentRow {
   id: string;
   body: string;
   created_at: string;
+  edited_at: string | null;
+  deleted_at: string | null;
   author_id: string;
   author_username: string;
   author_display_name: string | null;
@@ -52,19 +60,32 @@ function CommentItem({
   comment,
   currentUser,
   votedMeta,
+  confirmingDelete,
+  deleting,
   onReply,
+  onStartEdit,
+  onRequestDelete,
+  onCancelDelete,
+  onConfirmDelete,
 }: {
   comment: CommentRow;
   currentUser: { id: string } | null;
   votedMeta: { label: string; color: string } | null;
+  confirmingDelete: boolean;
+  deleting: boolean;
   onReply: (target: ReplyTarget) => void;
+  onStartEdit: (target: EditTarget) => void;
+  onRequestDelete: (id: string) => void;
+  onCancelDelete: () => void;
+  onConfirmDelete: (id: string) => void;
 }) {
   const displayName =
     comment.author_display_name?.trim() || `@${comment.author_username}`;
   const isSelf = currentUser?.id === comment.author_id;
+  const isDeleted = Boolean(comment.deleted_at);
 
   const swipeHandlers = useSwipeToReply(() => {
-    if (!currentUser) return;
+    if (!currentUser || isDeleted) return;
     onReply({
       id: comment.id,
       authorName: displayName,
@@ -117,37 +138,111 @@ function CommentItem({
             <span className="text-[11px] text-zinc-400">
               {formatRelativeTime(comment.created_at)}
             </span>
+
+            {!isDeleted && comment.edited_at && (
+              <span className="text-[11px] italic text-zinc-400">
+                Bearbeitet
+              </span>
+            )}
           </div>
 
-          {currentUser && (
-            <button
-              type="button"
-              onClick={() =>
-                onReply({
-                  id: comment.id,
-                  authorName: displayName,
-                  body: comment.body,
-                })
-              }
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-zinc-500 transition hover:bg-zinc-200/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 cursor-pointer"
-            >
-              <CornerUpLeft className="h-3 w-3" />
-              <span>Antworten</span>
-            </button>
+          {currentUser && !isDeleted && (
+            <div className="flex flex-wrap items-center gap-1">
+              {confirmingDelete ? (
+                <div className="flex items-center gap-1.5 rounded-xl bg-rose-50 px-2 py-1 text-[11px] dark:bg-rose-950/50">
+                  <span className="font-medium text-rose-700 dark:text-rose-300">
+                    Für alle löschen?
+                  </span>
+                  <button
+                    type="button"
+                    disabled={deleting}
+                    onClick={() => onConfirmDelete(comment.id)}
+                    className="rounded-lg bg-rose-600 px-2 py-0.5 font-semibold text-white transition hover:bg-rose-500 disabled:opacity-50 cursor-pointer"
+                  >
+                    {deleting ? "..." : "Ja"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deleting}
+                    onClick={onCancelDelete}
+                    className="rounded-lg px-1.5 py-0.5 font-medium text-zinc-600 hover:bg-zinc-200/70 dark:text-zinc-300 dark:hover:bg-zinc-800 cursor-pointer"
+                  >
+                    Abbrechen
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onReply({
+                        id: comment.id,
+                        authorName: displayName,
+                        body: comment.body,
+                      })
+                    }
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-zinc-500 transition hover:bg-zinc-200/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 cursor-pointer"
+                  >
+                    <CornerUpLeft className="h-3 w-3" />
+                    <span>Antworten</span>
+                  </button>
+
+                  {isSelf && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onStartEdit({
+                            id: comment.id,
+                            originalBody: comment.body,
+                          })
+                        }
+                        aria-label="Kommentar bearbeiten"
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-zinc-500 transition hover:bg-amber-100/80 hover:text-amber-800 dark:text-zinc-400 dark:hover:bg-amber-950/50 dark:hover:text-amber-300 cursor-pointer"
+                      >
+                        <Pencil className="h-3 w-3" />
+                        <span className="hidden sm:inline">Bearbeiten</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => onRequestDelete(comment.id)}
+                        aria-label="Kommentar löschen"
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-zinc-500 transition hover:bg-rose-100/80 hover:text-rose-700 dark:text-zinc-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-300 cursor-pointer"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        <span className="hidden sm:inline">Löschen</span>
+                      </button>
+                    </>
+                  )}
+                </>
+              )}
+            </div>
           )}
         </div>
 
-        {comment.reply_to_id && comment.reply_body && (
-          <QuotedMessageBubble
-            authorName={comment.reply_author_name ?? "Nachricht"}
-            body={comment.reply_body}
-            onClick={() => scrollToQuotedElement(`comment-${comment.reply_to_id}`)}
-          />
-        )}
+        {isDeleted ? (
+          <p className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-200/60 px-2.5 py-1 text-xs italic text-zinc-500 dark:bg-zinc-800/70 dark:text-zinc-400">
+            <Ban className="h-3.5 w-3.5 shrink-0" />
+            <span>Dieser Kommentar wurde gelöscht</span>
+          </p>
+        ) : (
+          <>
+            {comment.reply_to_id && comment.reply_body && (
+              <QuotedMessageBubble
+                authorName={comment.reply_author_name ?? "Nachricht"}
+                body={comment.reply_body}
+                onClick={() =>
+                  scrollToQuotedElement(`comment-${comment.reply_to_id}`)
+                }
+              />
+            )}
 
-        <p className="whitespace-pre-wrap break-words text-sm text-zinc-800 dark:text-zinc-200">
-          {comment.body}
-        </p>
+            <p className="whitespace-pre-wrap break-words text-sm text-zinc-800 dark:text-zinc-200">
+              {comment.body}
+            </p>
+          </>
+        )}
       </div>
     </li>
   );
@@ -164,6 +259,9 @@ export function CommentsSection({
   const [loading, setLoading] = useState(false);
   const [body, setBody] = useState("");
   const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
+  const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -211,6 +309,8 @@ export function CommentsSection({
     if (activeTab === "dm") return;
     setError(null);
     setReplyTarget(null);
+    setEditTarget(null);
+    setDeleteConfirmId(null);
     void fetchComments(activeTab);
 
     if (activeTab === "faction" && !factionUnlocked) return;
@@ -222,7 +322,7 @@ export function CommentsSection({
       .on(
         "postgres_changes",
         {
-          event: "INSERT",
+          event: "*",
           schema: "public",
           table: "comments",
           filter: `poll_id=eq.${pollId}`,
@@ -237,6 +337,58 @@ export function CommentsSection({
       void supabase.removeChannel(channel);
     };
   }, [activeTab, fetchComments, factionUnlocked, pollId]);
+
+  function startEdit(target: EditTarget) {
+    setReplyTarget(null);
+    setDeleteConfirmId(null);
+    setEditTarget(target);
+    setBody(target.originalBody);
+  }
+
+  function cancelEdit() {
+    setEditTarget(null);
+    setBody("");
+  }
+
+  function startReply(target: ReplyTarget) {
+    setEditTarget(null);
+    setDeleteConfirmId(null);
+    setReplyTarget(target);
+  }
+
+  async function handleConfirmDelete(commentId: string) {
+    if (!currentUser || activeTab === "dm" || deletingId) return;
+    const supabase = createClient();
+    if (!supabase) {
+      setError("Supabase ist nicht konfiguriert.");
+      return;
+    }
+
+    setDeletingId(commentId);
+    setError(null);
+
+    const { error: deleteError } = await supabase
+      .from("comments")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", commentId)
+      .eq("author_id", currentUser.id);
+
+    setDeletingId(null);
+    setDeleteConfirmId(null);
+
+    if (deleteError) {
+      setError(deleteError.message);
+      return;
+    }
+
+    if (editTarget?.id === commentId) {
+      cancelEdit();
+    }
+    if (replyTarget?.id === commentId) {
+      setReplyTarget(null);
+    }
+    await fetchComments(activeTab);
+  }
 
   async function handleSubmit(e?: React.FormEvent) {
     e?.preventDefault();
@@ -257,6 +409,25 @@ export function CommentsSection({
 
     setSubmitting(true);
     setError(null);
+
+    if (editTarget) {
+      const { error: updateError } = await supabase
+        .from("comments")
+        .update({ body: trimmed })
+        .eq("id", editTarget.id)
+        .eq("author_id", currentUser.id);
+
+      setSubmitting(false);
+
+      if (updateError) {
+        setError(updateError.message);
+        return;
+      }
+
+      cancelEdit();
+      await fetchComments(activeTab);
+      return;
+    }
 
     const parentComment = replyTarget
       ? comments.find((c) => c.id === replyTarget.id)
@@ -428,11 +599,19 @@ export function CommentsSection({
 
             {currentUser ? (
               <form onSubmit={handleSubmit} className="flex flex-col gap-2">
-                {replyTarget && (
-                  <ReplyComposerBar
-                    replyTarget={replyTarget}
-                    onCancel={() => setReplyTarget(null)}
+                {editTarget ? (
+                  <EditComposerBar
+                    editTarget={editTarget}
+                    onCancel={cancelEdit}
+                    label="Kommentar bearbeiten"
                   />
+                ) : (
+                  replyTarget && (
+                    <ReplyComposerBar
+                      replyTarget={replyTarget}
+                      onCancel={() => setReplyTarget(null)}
+                    />
+                  )
                 )}
                 <textarea
                   rows={2}
@@ -440,31 +619,49 @@ export function CommentsSection({
                   value={body}
                   onChange={(e) => setBody(e.target.value)}
                   onKeyDown={(e) => {
+                    if (e.key === "Escape" && editTarget) {
+                      e.preventDefault();
+                      cancelEdit();
+                      return;
+                    }
                     if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
                       e.preventDefault();
                       void handleSubmit();
                     }
                   }}
                   placeholder={
-                    activeTab === "faction"
-                      ? `Nachricht an Team ${myOption?.label ?? ""}... (Strg+Enter zum Senden)`
-                      : "Öffentlichen Kommentar schreiben... (Strg+Enter zum Senden)"
+                    editTarget
+                      ? "Kommentar bearbeiten... (Strg+Enter zum Speichern, Esc zum Abbrechen)"
+                      : activeTab === "faction"
+                        ? `Nachricht an Team ${myOption?.label ?? ""}... (Strg+Enter zum Senden)`
+                        : "Öffentlichen Kommentar schreiben... (Strg+Enter zum Senden)"
                   }
                   disabled={submitting}
                   className="w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 transition focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100 dark:placeholder:text-zinc-500"
                 />
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] text-zinc-400">
-                    {body.trim().length}/2000 · Tipp: Nach rechts wischen zum
-                    Zitieren
+                    {body.trim().length}/2000 ·{" "}
+                    {editTarget
+                      ? "Esc zum Abbrechen"
+                      : "Tipp: Nach rechts wischen zum Zitieren"}
                   </span>
                   <Button
                     type="submit"
                     size="sm"
                     disabled={submitting || body.trim().length === 0}
                   >
-                    <Send className="h-3.5 w-3.5" />
-                    <span>{submitting ? "Sendet..." : "Senden"}</span>
+                    {editTarget ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" />
+                        <span>{submitting ? "Speichert..." : "Speichern"}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Send className="h-3.5 w-3.5" />
+                        <span>{submitting ? "Sendet..." : "Senden"}</span>
+                      </>
+                    )}
                   </Button>
                 </div>
               </form>
@@ -505,7 +702,13 @@ export function CommentsSection({
                       comment={c}
                       currentUser={currentUser}
                       votedMeta={votedMeta}
-                      onReply={setReplyTarget}
+                      confirmingDelete={deleteConfirmId === c.id}
+                      deleting={deletingId === c.id}
+                      onReply={startReply}
+                      onStartEdit={startEdit}
+                      onRequestDelete={(id) => setDeleteConfirmId(id)}
+                      onCancelDelete={() => setDeleteConfirmId(null)}
+                      onConfirmDelete={(id) => void handleConfirmDelete(id)}
                     />
                   );
                 })}

@@ -48,16 +48,18 @@ export function ReplyComposerBar({
 export function EditComposerBar({
   editTarget,
   onCancel,
+  label = "Nachricht bearbeiten",
 }: {
   editTarget: EditTarget;
   onCancel: () => void;
+  label?: string;
 }) {
   return (
     <div className="flex items-center justify-between gap-2 rounded-xl border-l-4 border-amber-500 bg-amber-50/80 px-3 py-2 text-xs dark:border-amber-400 dark:bg-amber-950/40">
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1 font-semibold text-amber-800 dark:text-amber-300">
           <Pencil className="h-3 w-3 shrink-0" />
-          <span>Nachricht bearbeiten</span>
+          <span>{label}</span>
         </p>
         <p className="truncate text-zinc-600 dark:text-zinc-400">
           {editTarget.originalBody}

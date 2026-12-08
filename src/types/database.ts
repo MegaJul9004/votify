@@ -145,24 +145,30 @@ export type Database = {
           poll_id: string;
           author_id: string | null;
           author_label: string;
+          author_token_hash: string | null;
           body: string;
           created_at: string;
+          edited_at: string | null;
         };
         Insert: {
           id?: string;
           poll_id: string;
           author_id?: string | null;
           author_label?: string;
+          author_token_hash?: string | null;
           body: string;
           created_at?: string;
+          edited_at?: string | null;
         };
         Update: {
           id?: string;
           poll_id?: string;
           author_id?: string | null;
           author_label?: string;
+          author_token_hash?: string | null;
           body?: string;
           created_at?: string;
+          edited_at?: string | null;
         };
         Relationships: [
           {
@@ -256,6 +262,8 @@ export type Database = {
           body: string;
           reply_to_id: string | null;
           created_at: string;
+          edited_at: string | null;
+          deleted_at: string | null;
         };
         Insert: {
           id?: string;
@@ -266,6 +274,8 @@ export type Database = {
           body: string;
           reply_to_id?: string | null;
           created_at?: string;
+          edited_at?: string | null;
+          deleted_at?: string | null;
         };
         Update: {
           id?: string;
@@ -276,6 +286,8 @@ export type Database = {
           body?: string;
           reply_to_id?: string | null;
           created_at?: string;
+          edited_at?: string | null;
+          deleted_at?: string | null;
         };
         Relationships: [
           {
@@ -664,9 +676,26 @@ export type Database = {
           author_label: string;
           body: string;
           created_at: string;
+          edited_at: string | null;
           like_count: number;
           liked_by_me: boolean;
+          is_mine: boolean;
         }[];
+      };
+      update_custom_answer: {
+        Args: {
+          p_answer_id: string;
+          p_body: string;
+          p_voter_token_hash?: string | null;
+        };
+        Returns: undefined;
+      };
+      delete_custom_answer: {
+        Args: {
+          p_answer_id: string;
+          p_voter_token_hash?: string | null;
+        };
+        Returns: undefined;
       };
       toggle_custom_answer_like: {
         Args: {
@@ -684,6 +713,8 @@ export type Database = {
           id: string;
           body: string;
           created_at: string;
+          edited_at: string | null;
+          deleted_at: string | null;
           author_id: string;
           author_username: string;
           author_display_name: string | null;

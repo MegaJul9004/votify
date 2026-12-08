@@ -3,15 +3,22 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  Check,
   MessageSquarePlus,
+  Pencil,
   Search,
   Send,
   ThumbsUp,
+  Trash2,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { formatNumber, formatRelativeTime } from "@/lib/poll-utils";
 import { getOrCreateVoterToken } from "@/lib/voter-identity";
 import { getInitials } from "@/components/app-shell/nav-items";
+import {
+  EditComposerBar,
+  type EditTarget,
+} from "@/components/chat/ReplyPreview";
 import { Button } from "@/components/ui/Button";
 import {
   Card,
@@ -29,8 +36,10 @@ interface CustomAnswerItem {
   author_label: string;
   body: string;
   created_at: string;
+  edited_at: string | null;
   like_count: number;
   liked_by_me: boolean;
+  is_mine: boolean;
 }
 
 type SortMode = "top" | "new" | "old";
@@ -50,6 +59,9 @@ export function CustomAnswersSection({
   const [searchQuery, setSearchQuery] = useState("");
   const [body, setBody] = useState("");
   const [guestName, setGuestName] = useState("");
+  const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -64,8 +76,10 @@ export function CustomAnswersSection({
       setAnswers(
         (json.answers ?? []).map((a) => ({
           ...a,
+          edited_at: a.edited_at ?? null,
           like_count: Number(a.like_count ?? 0),
           liked_by_me: Boolean(a.liked_by_me),
+          is_mine: Boolean(a.is_mine),
         })),
       );
     } finally {
@@ -84,7 +98,7 @@ export function CustomAnswersSection({
       .on(
         "postgres_changes",
         {
-          event: "INSERT",
+          event: "*",
           schema: "public",
           table: "poll_custom_answers",
           filter: `poll_id=eq.${pollId}`,
@@ -100,6 +114,17 @@ export function CustomAnswersSection({
     };
   }, [pollId, loadAnswers]);
 
+  function startEdit(ans: CustomAnswerItem) {
+    setDeleteConfirmId(null);
+    setEditTarget({ id: ans.id, originalBody: ans.body });
+    setBody(ans.body);
+  }
+
+  function cancelEdit() {
+    setEditTarget(null);
+    setBody("");
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (submitting) return;
@@ -114,6 +139,31 @@ export function CustomAnswersSection({
     setError(null);
 
     try {
+      const voterToken = await getOrCreateVoterToken();
+
+      if (editTarget) {
+        const res = await fetch("/api/custom-answers", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            answerId: editTarget.id,
+            body: trimmed,
+            voterToken,
+          }),
+        });
+        const json = (await res.json()) as { ok?: boolean; error?: string };
+        if (!res.ok) {
+          setError(json.error ?? "Antwort konnte nicht aktualisiert werden.");
+          setSubmitting(false);
+          return;
+        }
+
+        cancelEdit();
+        setSubmitting(false);
+        await loadAnswers();
+        return;
+      }
+
       const res = await fetch("/api/custom-answers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -121,6 +171,7 @@ export function CustomAnswersSection({
           pollId,
           body: trimmed,
           authorLabel: guestName.trim() || "Gast",
+          voterToken,
         }),
       });
       const json = (await res.json()) as { ok?: boolean; error?: string };
@@ -136,6 +187,38 @@ export function CustomAnswersSection({
     } catch {
       setError("Netzwerkfehler beim Speichern.");
       setSubmitting(false);
+    }
+  }
+
+  async function handleConfirmDelete(answerId: string) {
+    if (deletingId) return;
+    setDeletingId(answerId);
+    setError(null);
+
+    try {
+      const voterToken = await getOrCreateVoterToken();
+      const res = await fetch("/api/custom-answers", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ answerId, voterToken }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      setDeletingId(null);
+      setDeleteConfirmId(null);
+
+      if (!res.ok) {
+        setError(json.error ?? "Antwort konnte nicht gelöscht werden.");
+        return;
+      }
+
+      if (editTarget?.id === answerId) {
+        cancelEdit();
+      }
+      await loadAnswers();
+    } catch {
+      setDeletingId(null);
+      setDeleteConfirmId(null);
+      setError("Netzwerkfehler beim Löschen.");
     }
   }
 
@@ -218,7 +301,15 @@ export function CustomAnswersSection({
       <CardContent className="flex flex-col gap-4">
         {/* Composer */}
         <form onSubmit={handleSubmit} className="flex flex-col gap-2.5">
-          {!currentUserId && (
+          {editTarget && (
+            <EditComposerBar
+              editTarget={editTarget}
+              onCancel={cancelEdit}
+              label="Eigene Antwort bearbeiten"
+            />
+          )}
+
+          {!currentUserId && !editTarget && (
             <input
               type="text"
               maxLength={40}
@@ -235,7 +326,17 @@ export function CustomAnswersSection({
             maxLength={500}
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            placeholder="Deine eigene Antwortmöglichkeit oder Meinung..."
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && editTarget) {
+                e.preventDefault();
+                cancelEdit();
+              }
+            }}
+            placeholder={
+              editTarget
+                ? "Antwort bearbeiten... (Esc zum Abbrechen)"
+                : "Deine eigene Antwortmöglichkeit oder Meinung..."
+            }
             disabled={submitting}
             className="w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm text-zinc-900 placeholder:text-zinc-400 transition focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-500/20 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
           />
@@ -243,14 +344,26 @@ export function CustomAnswersSection({
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] text-zinc-400">
               {body.trim().length}/500
+              {editTarget ? " · Esc zum Abbrechen" : ""}
             </span>
             <Button
               type="submit"
               size="sm"
               disabled={submitting || body.trim().length === 0}
             >
-              <Send className="h-3.5 w-3.5" />
-              <span>{submitting ? "Wird gepostet..." : "Eigene Antwort posten"}</span>
+              {editTarget ? (
+                <>
+                  <Check className="h-3.5 w-3.5" />
+                  <span>{submitting ? "Speichert..." : "Speichern"}</span>
+                </>
+              ) : (
+                <>
+                  <Send className="h-3.5 w-3.5" />
+                  <span>
+                    {submitting ? "Wird gepostet..." : "Eigene Antwort posten"}
+                  </span>
+                </>
+              )}
             </Button>
           </div>
         </form>
@@ -317,12 +430,13 @@ export function CustomAnswersSection({
         ) : (
           <ul className="space-y-2.5">
             {visibleAnswers.map((ans) => {
-              const isSelf = Boolean(
-                currentUserId && ans.author_id === currentUserId,
-              );
+              const isSelf =
+                ans.is_mine ||
+                Boolean(currentUserId && ans.author_id === currentUserId);
               const canMessageAuthor = Boolean(
                 currentUserId && ans.author_id && !isSelf,
               );
+              const isConfirmingDelete = deleteConfirmId === ans.id;
 
               return (
                 <li
@@ -356,11 +470,65 @@ export function CustomAnswersSection({
                         <span className="text-[11px] text-zinc-400">
                           {formatRelativeTime(ans.created_at)}
                         </span>
+                        {ans.edited_at && (
+                          <span className="text-[11px] italic text-zinc-400">
+                            Bearbeitet
+                          </span>
+                        )}
                       </div>
 
                       <p className="whitespace-pre-wrap break-words text-sm text-zinc-800 dark:text-zinc-200">
                         {ans.body}
                       </p>
+
+                      {isSelf && (
+                        <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                          {isConfirmingDelete ? (
+                            <div className="flex items-center gap-1.5 rounded-xl bg-rose-50 px-2 py-1 text-[11px] dark:bg-rose-950/50">
+                              <span className="font-medium text-rose-700 dark:text-rose-300">
+                                Antwort löschen?
+                              </span>
+                              <button
+                                type="button"
+                                disabled={deletingId === ans.id}
+                                onClick={() => void handleConfirmDelete(ans.id)}
+                                className="rounded-lg bg-rose-600 px-2 py-0.5 font-semibold text-white transition hover:bg-rose-500 disabled:opacity-50 cursor-pointer"
+                              >
+                                {deletingId === ans.id ? "..." : "Ja"}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={deletingId === ans.id}
+                                onClick={() => setDeleteConfirmId(null)}
+                                className="rounded-lg px-1.5 py-0.5 font-medium text-zinc-600 hover:bg-zinc-200/70 dark:text-zinc-300 dark:hover:bg-zinc-800 cursor-pointer"
+                              >
+                                Abbrechen
+                              </button>
+                            </div>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => startEdit(ans)}
+                                aria-label="Eigene Antwort bearbeiten"
+                                className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-medium text-zinc-500 transition hover:bg-amber-100/80 hover:text-amber-800 dark:text-zinc-400 dark:hover:bg-amber-950/50 dark:hover:text-amber-300 cursor-pointer"
+                              >
+                                <Pencil className="h-3 w-3" />
+                                <span>Bearbeiten</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDeleteConfirmId(ans.id)}
+                                aria-label="Eigene Antwort löschen"
+                                className="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-medium text-zinc-500 transition hover:bg-rose-100/80 hover:text-rose-700 dark:text-zinc-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-300 cursor-pointer"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                                <span>Löschen</span>
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
 
