@@ -84,6 +84,7 @@ export default async function PollDetailPage({
     { data: optionsData },
     { data: resultsData },
     { data: authData },
+    { data: appSettingsData },
   ] = await Promise.all([
     supabase
       .from("profiles")
@@ -97,7 +98,13 @@ export default async function PollDetailPage({
       .order("position", { ascending: true }),
     supabase.rpc("get_poll_results", { p_poll_id: poll.id }),
     supabase.auth.getUser(),
+    supabase.rpc("get_public_app_settings"),
   ]);
+
+  const settingsRow = Array.isArray(appSettingsData) ? appSettingsData[0] : null;
+  const guestVotingEnabled = settingsRow
+    ? Boolean(settingsRow.guest_voting_enabled)
+    : true;
 
   const user = authData.user;
   let myVote: string | null = null;
@@ -151,6 +158,7 @@ export default async function PollDetailPage({
         friendVotes={friendVotes}
         currentUser={user ? { id: user.id } : null}
         defaultShowName={defaultShowName}
+        guestVotingEnabled={guestVotingEnabled}
       />
 
       {adsEnabled && <AdSlot />}

@@ -54,6 +54,8 @@ npm install
    - [`supabase/migrations/0004_guest_voting.sql`](supabase/migrations/0004_guest_voting.sql)
    - [`supabase/migrations/0005_social_and_extensions.sql`](supabase/migrations/0005_social_and_extensions.sql)
    - [`supabase/migrations/0006_message_edit_delete.sql`](supabase/migrations/0006_message_edit_delete.sql)
+   - [`supabase/migrations/0007_admin_dashboard.sql`](supabase/migrations/0007_admin_dashboard.sql)
+4. **Admin beanspruchen:** Öffne nach dem Einspielen von `0007_admin_dashboard.sql` eingeloggt direkt `/admin` – der erste eingeloggte Nutzer, der diese Route aufruft, wird dauerhaft als alleiniger Administrator gespeichert.
 
 ### 3. Umgebungsvariablen konfigurieren
 

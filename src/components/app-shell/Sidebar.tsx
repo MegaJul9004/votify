@@ -10,6 +10,7 @@ import {
   MessageSquareHeart,
   Newspaper,
   PlusCircle,
+  Shield,
   UserCog,
   Users,
   type LucideIcon,
@@ -37,9 +38,15 @@ const ICONS: Record<NavKey, LucideIcon> = {
 
 interface SidebarProps {
   user: UserSummary | null;
+  showCredits?: boolean;
+  isAdmin?: boolean;
 }
 
-export function Sidebar({ user }: SidebarProps) {
+export function Sidebar({
+  user,
+  showCredits = false,
+  isAdmin = false,
+}: SidebarProps) {
   const pathname = usePathname();
 
   const isActive = (href: string) =>
@@ -55,7 +62,9 @@ export function Sidebar({ user }: SidebarProps) {
           </div>
 
           <nav aria-label="Hauptnavigation" className="flex flex-col gap-1">
-            {NAV_ITEMS.filter((item) => !item.hidden).map((item) => {
+            {NAV_ITEMS.filter(
+              (item) => !item.hidden || (item.key === "credits" && showCredits),
+            ).map((item) => {
               const Icon = ICONS[item.key];
               const active = isActive(item.href);
               const isCreate = item.key === "create";
@@ -87,6 +96,28 @@ export function Sidebar({ user }: SidebarProps) {
                 </Link>
               );
             })}
+
+            {isAdmin && (
+              <Link
+                href="/admin"
+                className={cn(
+                  "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
+                  isActive("/admin")
+                    ? "bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
+                    : "text-zinc-600 hover:bg-amber-50/70 hover:text-amber-800 dark:text-zinc-400 dark:hover:bg-amber-950/30 dark:hover:text-amber-300",
+                )}
+              >
+                <Shield
+                  className={cn(
+                    "h-4.5 w-4.5 shrink-0 transition-colors",
+                    isActive("/admin")
+                      ? "text-amber-600 dark:text-amber-400"
+                      : "text-amber-500 group-hover:text-amber-600",
+                  )}
+                />
+                <span>Admin</span>
+              </Link>
+            )}
           </nav>
         </div>
 

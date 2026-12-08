@@ -530,6 +530,33 @@ export type Database = {
           },
         ];
       };
+      app_settings: {
+        Row: {
+          id: number;
+          admin_user_id: string | null;
+          show_credits_nav: boolean;
+          guest_voting_enabled: boolean;
+          announcement_text: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: number;
+          admin_user_id?: string | null;
+          show_credits_nav?: boolean;
+          guest_voting_enabled?: boolean;
+          announcement_text?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          id?: number;
+          admin_user_id?: string | null;
+          show_credits_nav?: boolean;
+          guest_voting_enabled?: boolean;
+          announcement_text?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -737,6 +764,79 @@ export type Database = {
           p256dh: string;
           auth: string;
         }[];
+      };
+      is_app_admin: {
+        Args: Record<PropertyKey, never>;
+        Returns: boolean;
+      };
+      get_public_app_settings: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          show_credits_nav: boolean;
+          guest_voting_enabled: boolean;
+          announcement_text: string | null;
+          is_admin: boolean;
+        }[];
+      };
+      claim_admin: {
+        Args: Record<PropertyKey, never>;
+        Returns: boolean;
+      };
+      admin_update_settings: {
+        Args: {
+          p_show_credits_nav?: boolean | null;
+          p_guest_voting_enabled?: boolean | null;
+          p_announcement_text?: string | null;
+          p_clear_announcement?: boolean;
+        };
+        Returns: undefined;
+      };
+      admin_get_dashboard_stats: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          total_users: number;
+          total_polls: number;
+          active_polls: number;
+          total_votes: number;
+          total_comments: number;
+          total_feedback: number;
+        }[];
+      };
+      admin_list_polls: {
+        Args: { p_limit?: number };
+        Returns: {
+          id: string;
+          title: string;
+          created_at: string;
+          ends_at: string | null;
+          creator_username: string;
+          creator_display_name: string | null;
+          total_votes: number;
+          comment_count: number;
+        }[];
+      };
+      admin_delete_poll: {
+        Args: { p_poll_id: string };
+        Returns: undefined;
+      };
+      admin_end_poll_now: {
+        Args: { p_poll_id: string };
+        Returns: undefined;
+      };
+      admin_list_feedback: {
+        Args: { p_limit?: number };
+        Returns: {
+          id: string;
+          category: string;
+          message: string;
+          created_at: string;
+          author_username: string | null;
+          author_display_name: string | null;
+        }[];
+      };
+      admin_delete_feedback: {
+        Args: { p_feedback_id: string };
+        Returns: undefined;
       };
     };
     Enums: Record<string, never>;

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Lock, Users } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Lock, LogIn, Users } from "lucide-react";
 import type { Poll, PollOption } from "@/types/database";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -43,6 +43,7 @@ interface PollDetailProps {
   friendVotes?: VoterEntry[];
   currentUser: { id: string } | null;
   defaultShowName: boolean;
+  guestVotingEnabled?: boolean;
 }
 
 export function PollDetail({
@@ -55,6 +56,7 @@ export function PollDetail({
   friendVotes = [],
   currentUser,
   defaultShowName,
+  guestVotingEnabled = true,
 }: PollDetailProps) {
   const [results, setResults] = useState(initialResults);
   const [myVote, setMyVote] = useState<string | null>(initialMyVote);
@@ -139,7 +141,9 @@ export function PollDetail({
   }, [sortedOptions, results]);
 
   const myVotedOption = sortedOptions.find((o) => o.id === myVote);
-  const canVote = Boolean(!myVote && status !== "ended");
+  const canVote = Boolean(
+    !myVote && status !== "ended" && (currentUser || guestVotingEnabled),
+  );
   const creatorLabel =
     creator.display_name?.trim() || `@${creator.username}`;
 
@@ -395,6 +399,21 @@ export function PollDetail({
                   , um eigene Votings zu erstellen oder im Fraktions-Chat mitzuschreiben.
                 </p>
               )}
+            </div>
+          )}
+
+          {!currentUser && !guestVotingEnabled && !myVote && status !== "ended" && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3.5 dark:border-zinc-800 dark:bg-zinc-950/60">
+              <p className="text-sm text-zinc-700 dark:text-zinc-300">
+                Melde dich an, um deine Stimme abzugeben.
+              </p>
+              <Link
+                href={`/login?next=/poll/${poll.id}`}
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:from-violet-500 hover:to-fuchsia-500"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                <span>Zum Abstimmen anmelden</span>
+              </Link>
             </div>
           )}
 

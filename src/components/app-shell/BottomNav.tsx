@@ -4,19 +4,29 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Award,
   Flame,
   MessageCircle,
   MessageSquareHeart,
   MoreHorizontal,
   Newspaper,
   Plus,
+  Shield,
   UserCog,
   Users,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export function BottomNav() {
+interface BottomNavProps {
+  showCredits?: boolean;
+  isAdmin?: boolean;
+}
+
+export function BottomNav({
+  showCredits = false,
+  isAdmin = false,
+}: BottomNavProps) {
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
 
@@ -26,7 +36,11 @@ export function BottomNav() {
       : pathname === href || pathname.startsWith(`${href}/`);
 
   const moreActive =
-    isActive("/social") || isActive("/profile") || isActive("/feedback");
+    isActive("/social") ||
+    isActive("/profile") ||
+    isActive("/feedback") ||
+    (showCredits && isActive("/credits")) ||
+    (isAdmin && isActive("/admin"));
 
   return (
     <>
@@ -97,6 +111,36 @@ export function BottomNav() {
               <MessageSquareHeart className="h-4.5 w-4.5 text-violet-600 dark:text-violet-400" />
               <span>Feedback senden</span>
             </Link>
+            {showCredits && (
+              <Link
+                href="/credits"
+                onClick={() => setMoreOpen(false)}
+                className={cn(
+                  "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                  isActive("/credits")
+                    ? "bg-violet-50 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300"
+                    : "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800",
+                )}
+              >
+                <Award className="h-4.5 w-4.5 text-fuchsia-600 dark:text-fuchsia-400" />
+                <span>Credits & Lizenzen</span>
+              </Link>
+            )}
+            {isAdmin && (
+              <Link
+                href="/admin"
+                onClick={() => setMoreOpen(false)}
+                className={cn(
+                  "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                  isActive("/admin")
+                    ? "bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
+                    : "text-amber-700 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-950/30",
+                )}
+              >
+                <Shield className="h-4.5 w-4.5 text-amber-600 dark:text-amber-400" />
+                <span>Admin-Dashboard</span>
+              </Link>
+            )}
           </div>
         </div>
       )}
