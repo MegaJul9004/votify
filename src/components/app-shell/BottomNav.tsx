@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  Award,
   Flame,
   MessageCircle,
   MessageSquareHeart,
@@ -22,7 +21,7 @@ export function BottomNav() {
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 
-  const moreActive = isActive("/feedback") || isActive("/credits");
+  const moreActive = isActive("/feedback");
 
   return (
     <>
@@ -66,19 +65,6 @@ export function BottomNav() {
             >
               <MessageSquareHeart className="h-4.5 w-4.5 text-violet-600 dark:text-violet-400" />
               <span>Feedback senden</span>
-            </Link>
-            <Link
-              href="/credits"
-              onClick={() => setMoreOpen(false)}
-              className={cn(
-                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
-                isActive("/credits")
-                  ? "bg-violet-50 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300"
-                  : "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800",
-              )}
-            >
-              <Award className="h-4.5 w-4.5 text-fuchsia-600 dark:text-fuchsia-400" />
-              <span>Credits & Lizenzen</span>
             </Link>
           </div>
         </div>

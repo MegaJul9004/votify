@@ -2,9 +2,15 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Lock, LogIn } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Lock } from "lucide-react";
 import type { Poll, PollOption } from "@/types/database";
 import { createClient } from "@/lib/supabase/client";
+import {
+  collectBrowserFingerprint,
+  getLocalVotedOption,
+  getOrCreateVoterToken,
+  saveLocalVotedOption,
+} from "@/lib/voter-identity";
 import {
   formatShortDateTime,
   getOptionColor,
@@ -129,43 +135,115 @@ export function PollDetail({
   }, [sortedOptions, results]);
 
   const myVotedOption = sortedOptions.find((o) => o.id === myVote);
-  const canVote = Boolean(currentUser && !myVote && status !== "ended");
+  const canVote = Boolean(!myVote && status !== "ended");
   const creatorLabel =
     creator.display_name?.trim() || `@${creator.username}`;
 
-  async function handleCastVote() {
-    if (!canVote || !selectedOption || !currentUser || submitting) return;
-
-    const supabase = createClient();
-    if (!supabase) {
-      setVoteError("Supabase ist nicht konfiguriert.");
+  useEffect(() => {
+    if (initialMyVote) {
+      void saveLocalVotedOption(poll.id, initialMyVote);
       return;
     }
+
+    let cancelled = false;
+
+    async function verifyExistingVote() {
+      const localOption = await getLocalVotedOption(poll.id);
+      if (!cancelled && localOption) {
+        setMyVote(localOption);
+        return;
+      }
+
+      try {
+        const [voterToken, clientFingerprint] = await Promise.all([
+          getOrCreateVoterToken(),
+          collectBrowserFingerprint(),
+        ]);
+
+        const res = await fetch("/api/votes/check", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            pollId: poll.id,
+            voterToken,
+            clientFingerprint,
+          }),
+        });
+
+        if (!res.ok) return;
+        const json = (await res.json()) as { optionId?: string | null };
+        if (!cancelled && json.optionId) {
+          setMyVote(json.optionId);
+          await saveLocalVotedOption(poll.id, json.optionId);
+        }
+      } catch {
+        // Ignore network errors on background check
+      }
+    }
+
+    void verifyExistingVote();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [initialMyVote, poll.id]);
+
+  async function handleCastVote() {
+    if (!canVote || !selectedOption || submitting) return;
 
     setSubmitting(true);
     setVoteError(null);
 
-    const { error } = await supabase.from("votes").insert({
-      poll_id: poll.id,
-      option_id: selectedOption,
-      user_id: currentUser.id,
-      show_username: poll.voter_list_public ? showUsername : defaultShowName,
-    });
+    try {
+      const [voterToken, clientFingerprint] = await Promise.all([
+        getOrCreateVoterToken(),
+        collectBrowserFingerprint(),
+      ]);
 
-    setSubmitting(false);
+      const res = await fetch("/api/votes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          pollId: poll.id,
+          optionId: selectedOption,
+          showUsername: currentUser
+            ? poll.voter_list_public
+              ? showUsername
+              : defaultShowName
+            : false,
+          voterToken,
+          clientFingerprint,
+        }),
+      });
 
-    if (error) {
-      if (error.code === "23505") {
-        setVoteError("Du hast bei diesem Voting bereits abgestimmt.");
-      } else {
-        setVoteError(error.message);
+      const json = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        alreadyVoted?: boolean;
+        optionId?: string | null;
+      };
+
+      if (!res.ok) {
+        if (json.alreadyVoted && json.optionId) {
+          setMyVote(json.optionId);
+          await saveLocalVotedOption(poll.id, json.optionId);
+        }
+        setVoteError(
+          json.error ?? "Deine Stimme konnte nicht gespeichert werden.",
+        );
+        setSubmitting(false);
+        return;
       }
-      return;
-    }
 
-    setMyVote(selectedOption);
-    setVoteSuccessToast(true);
-    await refreshResults();
+      await saveLocalVotedOption(poll.id, selectedOption);
+      setMyVote(selectedOption);
+      setVoteSuccessToast(true);
+      setSubmitting(false);
+      await refreshResults();
+    } catch {
+      setVoteError("Netzwerkfehler beim Abstimmen. Bitte versuche es erneut.");
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -278,7 +356,7 @@ export function PollDetail({
                 })}
               </div>
 
-              {poll.voter_list_public && (
+              {currentUser && poll.voter_list_public && (
                 <label className="flex cursor-pointer items-center gap-2.5 text-xs text-zinc-700 dark:text-zinc-300">
                   <input
                     type="checkbox"
@@ -300,21 +378,19 @@ export function PollDetail({
               >
                 {submitting ? "Stimme wird gezählt..." : "Stimme abgeben"}
               </Button>
-            </div>
-          )}
 
-          {!currentUser && status !== "ended" && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-200 bg-zinc-50 px-4 py-3.5 dark:border-zinc-800 dark:bg-zinc-950/60">
-              <p className="text-sm text-zinc-700 dark:text-zinc-300">
-                Melde dich an, um deine Stimme abzugeben.
-              </p>
-              <Link
-                href={`/login?next=/poll/${poll.id}`}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:from-violet-500 hover:to-fuchsia-500"
-              >
-                <LogIn className="h-3.5 w-3.5" />
-                <span>Zum Abstimmen anmelden</span>
-              </Link>
+              {!currentUser && (
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  Du stimmst anonym als Gast ab.{" "}
+                  <Link
+                    href={`/login?next=/poll/${poll.id}`}
+                    className="font-medium text-violet-600 hover:underline dark:text-violet-400"
+                  >
+                    Optional anmelden
+                  </Link>
+                  , um eigene Votings zu erstellen oder im Fraktions-Chat mitzuschreiben.
+                </p>
+              )}
             </div>
           )}
 

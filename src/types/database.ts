@@ -120,25 +120,31 @@ export type Database = {
           vote_id: string;
           poll_id: string;
           option_id: string;
-          user_id: string;
+          user_id: string | null;
           created_at: string;
           show_username: boolean;
+          voter_token_hash: string | null;
+          fingerprint_hash: string | null;
         };
         Insert: {
           vote_id?: string;
           poll_id: string;
           option_id: string;
-          user_id: string;
+          user_id?: string | null;
           created_at?: string;
           show_username?: boolean;
+          voter_token_hash?: string | null;
+          fingerprint_hash?: string | null;
         };
         Update: {
           vote_id?: string;
           poll_id?: string;
           option_id?: string;
-          user_id?: string;
+          user_id?: string | null;
           created_at?: string;
           show_username?: boolean;
+          voter_token_hash?: string | null;
+          fingerprint_hash?: string | null;
         };
         Relationships: [
           {
@@ -305,6 +311,24 @@ export type Database = {
       };
       get_my_vote: {
         Args: { p_poll_id: string };
+        Returns: string | null;
+      };
+      cast_vote: {
+        Args: {
+          p_poll_id: string;
+          p_option_id: string;
+          p_show_username?: boolean | null;
+          p_voter_token_hash?: string | null;
+          p_fingerprint_hash?: string | null;
+        };
+        Returns: string;
+      };
+      get_my_vote_status: {
+        Args: {
+          p_poll_id: string;
+          p_voter_token_hash?: string | null;
+          p_fingerprint_hash?: string | null;
+        };
         Returns: string | null;
       };
       create_poll: {

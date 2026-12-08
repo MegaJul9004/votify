@@ -11,6 +11,7 @@ export interface NavItem {
   label: string;
   shortLabel: string;
   href: string;
+  hidden?: boolean;
 }
 
 export const NAV_ITEMS: NavItem[] = [
@@ -33,7 +34,13 @@ export const NAV_ITEMS: NavItem[] = [
     shortLabel: "Feedback",
     href: "/feedback",
   },
-  { key: "credits", label: "Credits", shortLabel: "Credits", href: "/credits" },
+  {
+    key: "credits",
+    label: "Credits",
+    shortLabel: "Credits",
+    href: "/credits",
+    hidden: true,
+  },
   {
     key: "profile",
     label: "Profil / Einstellungen",

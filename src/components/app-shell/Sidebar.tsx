@@ -51,7 +51,7 @@ export function Sidebar({ user }: SidebarProps) {
           </div>
 
           <nav aria-label="Hauptnavigation" className="flex flex-col gap-1">
-            {NAV_ITEMS.map((item) => {
+            {NAV_ITEMS.filter((item) => !item.hidden).map((item) => {
               const Icon = ICONS[item.key];
               const active = isActive(item.href);
               const isCreate = item.key === "create";

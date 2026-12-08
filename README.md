@@ -47,7 +47,11 @@ npm install
 
 1. Erstelle ein neues Projekt unter [supabase.com](https://supabase.com).
 2. Öffne im Supabase-Dashboard den **SQL Editor**.
-3. Führe **zuerst** [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql), **danach** [`supabase/migrations/0002_features.sql`](supabase/migrations/0002_features.sql) und **anschließend** [`supabase/migrations/0003_grants.sql`](supabase/migrations/0003_grants.sql) vollständig aus (in genau dieser Reihenfolge).
+3. Führe in genau dieser Reihenfolge aus:
+   - [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql)
+   - [`supabase/migrations/0002_features.sql`](supabase/migrations/0002_features.sql)
+   - [`supabase/migrations/0003_grants.sql`](supabase/migrations/0003_grants.sql)
+   - [`supabase/migrations/0004_guest_voting.sql`](supabase/migrations/0004_guest_voting.sql)
 
 ### 3. Umgebungsvariablen konfigurieren
 
