@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Flame, Newspaper, TrendingUp, UserPlus, Users } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { FeedOption, FeedPoll } from "@/types/database";
 import { PollCard } from "@/components/poll/PollCard";
@@ -43,12 +43,17 @@ export default async function NewsPage() {
   if (configured) {
     const supabase = await createClient();
     if (supabase) {
-      const [{ data: authData }, { data: hotData }, { data: trendData }] =
+      const [user, { data: hotData }, { data: trendData }, { data: friendFeed }] =
         await Promise.all([
-          supabase.auth.getUser(),
+          getCurrentUser(),
           supabase.rpc("get_poll_feed", { p_sort: "hot", p_limit: 4, p_offset: 0 }),
           supabase.rpc("get_poll_feed", {
             p_sort: "trending",
+            p_limit: 4,
+            p_offset: 0,
+          }),
+          supabase.rpc("get_poll_feed", {
+            p_sort: "friends",
             p_limit: 4,
             p_offset: 0,
           }),
@@ -57,22 +62,14 @@ export default async function NewsPage() {
       hotPolls = hydrateFeed(hotData);
       trendingPolls = hydrateFeed(trendData);
 
-      const user = authData.user;
       if (user) {
         isLoggedIn = true;
-        const [{ data: friendFeed }, { count: reqCount }] = await Promise.all([
-          supabase.rpc("get_poll_feed", {
-            p_sort: "friends",
-            p_limit: 4,
-            p_offset: 0,
-          }),
-          supabase
-            .from("friendships")
-            .select("*", { count: "exact", head: true })
-            .eq("addressee_id", user.id)
-            .eq("status", "pending"),
-        ]);
         friendPolls = hydrateFeed(friendFeed);
+        const { count: reqCount } = await supabase
+          .from("friendships")
+          .select("*", { count: "exact", head: true })
+          .eq("addressee_id", user.id)
+          .eq("status", "pending");
         pendingRequestsCount = reqCount ?? 0;
       }
     }

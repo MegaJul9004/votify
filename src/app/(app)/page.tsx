@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowRight, Flame, PlusCircle, Sparkles, TrendingUp, Users } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { FeedOption, FeedPoll } from "@/types/database";
 import { PollCard } from "@/components/poll/PollCard";
@@ -71,12 +71,11 @@ export default async function DashboardPage({
   if (configured) {
     const supabase = await createClient();
     if (supabase) {
-      const [{ data: authData }, { data: feedData }] = await Promise.all([
-        supabase.auth.getUser(),
+      const [user, { data: feedData }] = await Promise.all([
+        getCurrentUser(),
         supabase.rpc("get_poll_feed", { p_sort: sort, p_limit: 30, p_offset: 0 }),
       ]);
 
-      const user = authData.user;
       if (user) {
         isLoggedIn = true;
         const { data: profile } = await supabase

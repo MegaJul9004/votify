@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import {
   MessagesHub,
@@ -31,16 +31,8 @@ export default async function MessagesPage() {
     );
   }
 
-  const supabase = await createClient();
-  if (!supabase) {
-    redirect("/login?next=/messages");
-  }
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
+  const [supabase, user] = await Promise.all([createClient(), getCurrentUser()]);
+  if (!supabase || !user) {
     redirect("/login?next=/messages");
   }
 

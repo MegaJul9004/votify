@@ -1,9 +1,10 @@
+import { cache } from "react";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import type { Database } from "@/types/database";
 import { getSupabaseEnv, isSupabaseConfigured } from "./config";
 
-export async function createClient() {
+export const createClient = cache(async () => {
   if (!isSupabaseConfigured()) {
     return null;
   }
@@ -28,4 +29,17 @@ export async function createClient() {
       },
     },
   });
-}
+});
+
+/** Deduplicates supabase.auth.getUser() across layout and pages in one request. */
+export const getCurrentUser = cache(async () => {
+  const supabase = await createClient();
+  if (!supabase) {
+    return null;
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  return user;
+});

@@ -1,5 +1,5 @@
 import { Megaphone } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { SupabaseBanner } from "@/components/SupabaseBanner";
 import { Sidebar } from "@/components/app-shell/Sidebar";
@@ -21,8 +21,8 @@ export default async function AppLayout({
   if (configured) {
     const supabase = await createClient();
     if (supabase) {
-      const [{ data: authData }, { data: appSettingsData }] = await Promise.all([
-        supabase.auth.getUser(),
+      const [user, { data: appSettingsData }] = await Promise.all([
+        getCurrentUser(),
         supabase.rpc("get_public_app_settings"),
       ]);
 
@@ -35,7 +35,6 @@ export default async function AppLayout({
         announcementText = settingsRow.announcement_text?.trim() || null;
       }
 
-      const user = authData.user;
       if (user) {
         const { data: profile } = await supabase
           .from("profiles")

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import {
   SocialHub,
@@ -37,14 +37,10 @@ export default async function SocialPage({
     );
   }
 
-  const supabase = await createClient();
+  const [supabase, user] = await Promise.all([createClient(), getCurrentUser()]);
   if (!supabase) {
     redirect("/login?next=/social");
   }
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
 
   if (!user) {
     const nextUrl = addCode ? `/social?add=${encodeURIComponent(addCode)}` : "/social";
