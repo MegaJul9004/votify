@@ -17,6 +17,13 @@ export type Database = {
           avatar_url: string | null;
           show_name_default: boolean;
           ads_enabled: boolean;
+          friend_code: string | null;
+          dm_privacy: "everyone" | "friends";
+          e2ee_public_key: Json | null;
+          push_enabled: boolean;
+          push_chats: boolean;
+          push_replies: boolean;
+          push_trends: boolean;
           created_at: string;
           updated_at: string;
         };
@@ -27,6 +34,13 @@ export type Database = {
           avatar_url?: string | null;
           show_name_default?: boolean;
           ads_enabled?: boolean;
+          friend_code?: string | null;
+          dm_privacy?: "everyone" | "friends";
+          e2ee_public_key?: Json | null;
+          push_enabled?: boolean;
+          push_chats?: boolean;
+          push_replies?: boolean;
+          push_trends?: boolean;
           created_at?: string;
           updated_at?: string;
         };
@@ -37,6 +51,13 @@ export type Database = {
           avatar_url?: string | null;
           show_name_default?: boolean;
           ads_enabled?: boolean;
+          friend_code?: string | null;
+          dm_privacy?: "everyone" | "friends";
+          e2ee_public_key?: Json | null;
+          push_enabled?: boolean;
+          push_chats?: boolean;
+          push_replies?: boolean;
+          push_trends?: boolean;
           created_at?: string;
           updated_at?: string;
         };
@@ -51,6 +72,7 @@ export type Database = {
           cover_image_url: string | null;
           ends_at: string | null;
           voter_list_public: boolean;
+          allow_custom_answers: boolean;
           created_at: string;
         };
         Insert: {
@@ -61,6 +83,7 @@ export type Database = {
           cover_image_url?: string | null;
           ends_at?: string | null;
           voter_list_public?: boolean;
+          allow_custom_answers?: boolean;
           created_at?: string;
         };
         Update: {
@@ -71,6 +94,7 @@ export type Database = {
           cover_image_url?: string | null;
           ends_at?: string | null;
           voter_list_public?: boolean;
+          allow_custom_answers?: boolean;
           created_at?: string;
         };
         Relationships: [
@@ -114,6 +138,65 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      poll_custom_answers: {
+        Row: {
+          id: string;
+          poll_id: string;
+          author_id: string | null;
+          author_label: string;
+          body: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          poll_id: string;
+          author_id?: string | null;
+          author_label?: string;
+          body: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          poll_id?: string;
+          author_id?: string | null;
+          author_label?: string;
+          body?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "poll_custom_answers_poll_id_fkey";
+            columns: ["poll_id"];
+            isOneToOne: false;
+            referencedRelation: "polls";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      poll_custom_answer_likes: {
+        Row: {
+          id: string;
+          answer_id: string;
+          user_id: string | null;
+          voter_token_hash: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          answer_id: string;
+          user_id?: string | null;
+          voter_token_hash?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          answer_id?: string;
+          user_id?: string | null;
+          voter_token_hash?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
       };
       votes: {
         Row: {
@@ -171,6 +254,7 @@ export type Database = {
           scope: "public" | "faction";
           option_id: string | null;
           body: string;
+          reply_to_id: string | null;
           created_at: string;
         };
         Insert: {
@@ -180,6 +264,7 @@ export type Database = {
           scope: "public" | "faction";
           option_id?: string | null;
           body: string;
+          reply_to_id?: string | null;
           created_at?: string;
         };
         Update: {
@@ -189,6 +274,7 @@ export type Database = {
           scope?: "public" | "faction";
           option_id?: string | null;
           body?: string;
+          reply_to_id?: string | null;
           created_at?: string;
         };
         Relationships: [
@@ -208,12 +294,63 @@ export type Database = {
           },
         ];
       };
+      friendships: {
+        Row: {
+          id: string;
+          requester_id: string;
+          addressee_id: string;
+          status: "pending" | "accepted" | "declined";
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          requester_id: string;
+          addressee_id: string;
+          status?: "pending" | "accepted" | "declined";
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          requester_id?: string;
+          addressee_id?: string;
+          status?: "pending" | "accepted" | "declined";
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      user_blocks: {
+        Row: {
+          blocker_id: string;
+          blocked_id: string;
+          block_level: "full" | "dm_only";
+          created_at: string;
+        };
+        Insert: {
+          blocker_id: string;
+          blocked_id: string;
+          block_level: "full" | "dm_only";
+          created_at?: string;
+        };
+        Update: {
+          blocker_id?: string;
+          blocked_id?: string;
+          block_level?: "full" | "dm_only";
+          created_at?: string;
+        };
+        Relationships: [];
+      };
       direct_messages: {
         Row: {
           id: string;
           sender_id: string;
           recipient_id: string;
           body: string;
+          reply_to_id: string | null;
+          is_encrypted: boolean;
+          iv: string | null;
           created_at: string;
           read_at: string | null;
         };
@@ -222,6 +359,9 @@ export type Database = {
           sender_id: string;
           recipient_id: string;
           body: string;
+          reply_to_id?: string | null;
+          is_encrypted?: boolean;
+          iv?: string | null;
           created_at?: string;
           read_at?: string | null;
         };
@@ -230,6 +370,9 @@ export type Database = {
           sender_id?: string;
           recipient_id?: string;
           body?: string;
+          reply_to_id?: string | null;
+          is_encrypted?: boolean;
+          iv?: string | null;
           created_at?: string;
           read_at?: string | null;
         };
@@ -249,6 +392,99 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      group_chats: {
+        Row: {
+          id: string;
+          name: string;
+          creator_id: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          creator_id: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          name?: string;
+          creator_id?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      group_chat_members: {
+        Row: {
+          group_id: string;
+          user_id: string;
+          joined_at: string;
+        };
+        Insert: {
+          group_id: string;
+          user_id: string;
+          joined_at?: string;
+        };
+        Update: {
+          group_id?: string;
+          user_id?: string;
+          joined_at?: string;
+        };
+        Relationships: [];
+      };
+      group_messages: {
+        Row: {
+          id: string;
+          group_id: string;
+          sender_id: string;
+          body: string;
+          reply_to_id: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          group_id: string;
+          sender_id: string;
+          body: string;
+          reply_to_id?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          group_id?: string;
+          sender_id?: string;
+          body?: string;
+          reply_to_id?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      push_subscriptions: {
+        Row: {
+          id: string;
+          user_id: string;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          endpoint?: string;
+          p256dh?: string;
+          auth?: string;
+          created_at?: string;
+        };
+        Relationships: [];
       };
       feedback: {
         Row: {
@@ -309,6 +545,16 @@ export type Database = {
           avatar_url: string | null;
         }[];
       };
+      get_poll_friend_votes: {
+        Args: { p_poll_id: string };
+        Returns: {
+          option_id: string;
+          user_id: string;
+          username: string;
+          display_name: string | null;
+          avatar_url: string | null;
+        }[];
+      };
       get_my_vote: {
         Args: { p_poll_id: string };
         Returns: string | null;
@@ -339,6 +585,7 @@ export type Database = {
           p_ends_at: string | null;
           p_voter_list_public: boolean;
           p_options: Json;
+          p_allow_custom_answers?: boolean;
         };
         Returns: string;
       };
@@ -355,6 +602,7 @@ export type Database = {
           cover_image_url: string | null;
           ends_at: string | null;
           voter_list_public: boolean;
+          allow_custom_answers: boolean;
           created_at: string;
           creator_id: string;
           creator_username: string;
@@ -364,6 +612,29 @@ export type Database = {
           comment_count: number;
           options: Json;
         }[];
+      };
+      get_poll_custom_answers: {
+        Args: {
+          p_poll_id: string;
+          p_voter_token_hash?: string | null;
+        };
+        Returns: {
+          id: string;
+          poll_id: string;
+          author_id: string | null;
+          author_label: string;
+          body: string;
+          created_at: string;
+          like_count: number;
+          liked_by_me: boolean;
+        }[];
+      };
+      toggle_custom_answer_like: {
+        Args: {
+          p_answer_id: string;
+          p_voter_token_hash?: string | null;
+        };
+        Returns: boolean;
       };
       get_poll_comments: {
         Args: {
@@ -379,6 +650,19 @@ export type Database = {
           author_display_name: string | null;
           author_avatar_url: string | null;
           author_option_id: string | null;
+          reply_to_id: string | null;
+          reply_body: string | null;
+          reply_author_name: string | null;
+        }[];
+      };
+      search_users: {
+        Args: { p_query: string };
+        Returns: {
+          id: string;
+          username: string;
+          display_name: string | null;
+          avatar_url: string | null;
+          friend_code: string | null;
         }[];
       };
       get_my_conversations: {
@@ -392,6 +676,52 @@ export type Database = {
           last_at: string;
           last_sender_id: string;
           unread_count: number;
+        }[];
+      };
+      create_group_chat: {
+        Args: {
+          p_name: string;
+          p_member_ids: string[];
+        };
+        Returns: string;
+      };
+      get_my_group_chats: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          group_id: string;
+          name: string;
+          member_count: number;
+          last_body: string | null;
+          last_at: string;
+          last_sender_name: string | null;
+        }[];
+      };
+      get_group_messages: {
+        Args: { p_group_id: string };
+        Returns: {
+          id: string;
+          group_id: string;
+          sender_id: string;
+          sender_username: string;
+          sender_display_name: string | null;
+          body: string;
+          reply_to_id: string | null;
+          reply_body: string | null;
+          reply_sender_name: string | null;
+          created_at: string;
+        }[];
+      };
+      get_push_targets: {
+        Args: {
+          p_recipient_ids: string[];
+          p_category: string;
+        };
+        Returns: {
+          subscription_id: string;
+          user_id: string;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
         }[];
       };
     };
@@ -420,6 +750,7 @@ export interface FeedPoll {
   cover_image_url: string | null;
   ends_at: string | null;
   voter_list_public: boolean;
+  allow_custom_answers?: boolean;
   created_at: string;
   creator_id: string;
   creator_username: string;

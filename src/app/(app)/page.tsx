@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowRight, Flame, PlusCircle, Sparkles, TrendingUp } from "lucide-react";
+import { ArrowRight, Flame, PlusCircle, Sparkles, TrendingUp, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import type { FeedOption, FeedPoll } from "@/types/database";
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   title: "Dashboard",
 };
 
-type SortMode = "new" | "hot" | "trending";
+type SortMode = "new" | "hot" | "trending" | "friends";
 
 const SORT_TABS: {
   key: SortMode;
@@ -41,6 +41,12 @@ const SORT_TABS: {
     subtitle: "Höchste Gesamtaktivität aus Stimmen & Kommentaren im Trend",
     icon: TrendingUp,
   },
+  {
+    key: "friends",
+    label: "Von Freunden abgestimmt",
+    subtitle: "Abstimmungen, an denen deine Freunde teilgenommen haben",
+    icon: Users,
+  },
 ];
 
 export default async function DashboardPage({
@@ -50,7 +56,11 @@ export default async function DashboardPage({
 }) {
   const params = await searchParams;
   const sort: SortMode =
-    params.sort === "hot" || params.sort === "trending" ? params.sort : "new";
+    params.sort === "hot" ||
+    params.sort === "trending" ||
+    params.sort === "friends"
+      ? params.sort
+      : "new";
   const activeTab = SORT_TABS.find((t) => t.key === sort) ?? SORT_TABS[0];
 
   const configured = isSupabaseConfigured();
@@ -85,6 +95,7 @@ export default async function DashboardPage({
           cover_image_url: row.cover_image_url,
           ends_at: row.ends_at,
           voter_list_public: row.voter_list_public,
+          allow_custom_answers: row.allow_custom_answers,
           created_at: row.created_at,
           creator_id: row.creator_id,
           creator_username: row.creator_username,

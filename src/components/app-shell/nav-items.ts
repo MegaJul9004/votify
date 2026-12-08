@@ -1,6 +1,8 @@
 export type NavKey =
   | "dashboard"
+  | "news"
   | "create"
+  | "social"
   | "messages"
   | "feedback"
   | "credits"
@@ -16,11 +18,18 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { key: "dashboard", label: "Dashboard", shortLabel: "Start", href: "/" },
+  { key: "news", label: "News", shortLabel: "News", href: "/news" },
   {
     key: "create",
     label: "Voting erstellen",
     shortLabel: "Erstellen",
     href: "/create",
+  },
+  {
+    key: "social",
+    label: "Soziales",
+    shortLabel: "Freunde",
+    href: "/social",
   },
   {
     key: "messages",

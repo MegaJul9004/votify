@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, CheckCircle2, Lock } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Lock, Users } from "lucide-react";
 import type { Poll, PollOption } from "@/types/database";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -22,7 +22,9 @@ import {
   type ResultOptionItem,
 } from "@/components/poll/ResultsPanel";
 import { VoterList, type VoterEntry } from "@/components/poll/VoterList";
+import { CustomAnswersSection } from "@/components/poll/CustomAnswersSection";
 import { CommentsSection } from "@/components/comments/CommentsSection";
+import { getInitials } from "@/components/app-shell/nav-items";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import { cn } from "@/lib/utils";
@@ -38,6 +40,7 @@ interface PollDetailProps {
   initialResults: { option_id: string; vote_count: number }[];
   initialMyVote: string | null;
   initialVoters: VoterEntry[];
+  friendVotes?: VoterEntry[];
   currentUser: { id: string } | null;
   defaultShowName: boolean;
 }
@@ -49,6 +52,7 @@ export function PollDetail({
   initialResults,
   initialMyVote,
   initialVoters,
+  friendVotes = [],
   currentUser,
   defaultShowName,
 }: PollDetailProps) {
@@ -411,6 +415,52 @@ export function PollDetail({
             }
           />
 
+          {/* Friends who voted */}
+          {friendVotes.length > 0 && (
+            <div className="rounded-2xl border border-violet-200/70 bg-violet-50/40 p-4 dark:border-violet-800/40 dark:bg-violet-950/20">
+              <div className="mb-2.5 flex items-center gap-2 text-xs font-semibold text-violet-900 dark:text-violet-200">
+                <Users className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+                <span>Freunde, die abgestimmt haben ({friendVotes.length})</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {friendVotes.map((fv) => {
+                  const optIdx = sortedOptions.findIndex(
+                    (o) => o.id === fv.option_id,
+                  );
+                  const opt = optIdx >= 0 ? sortedOptions[optIdx] : null;
+                  const color = getOptionColor(Math.max(0, optIdx));
+                  const name = fv.display_name?.trim() || `@${fv.username}`;
+
+                  return (
+                    <Link
+                      key={fv.user_id}
+                      href={`/messages/${fv.user_id}`}
+                      className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-xs transition hover:border-violet-400 dark:border-zinc-800 dark:bg-zinc-900"
+                    >
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-fuchsia-600 text-[9px] font-semibold text-white">
+                        {getInitials(name)}
+                      </span>
+                      <span className="font-medium text-zinc-800 dark:text-zinc-200">
+                        {name}
+                      </span>
+                      {opt && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                          <span
+                            className="h-2 w-2 rounded-full"
+                            style={{ backgroundColor: color }}
+                          />
+                          <span className="max-w-[110px] truncate">
+                            {opt.label}
+                          </span>
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Public Voter List */}
           {poll.voter_list_public && (
             <VoterList
@@ -421,6 +471,13 @@ export function PollDetail({
           )}
         </CardContent>
       </Card>
+
+      {poll.allow_custom_answers && (
+        <CustomAnswersSection
+          pollId={poll.id}
+          currentUserId={currentUser?.id ?? null}
+        />
+      )}
 
       <CommentsSection
         pollId={poll.id}

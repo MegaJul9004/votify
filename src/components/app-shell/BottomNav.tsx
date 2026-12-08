@@ -8,8 +8,10 @@ import {
   MessageCircle,
   MessageSquareHeart,
   MoreHorizontal,
+  Newspaper,
   Plus,
   UserCog,
+  Users,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -19,9 +21,12 @@ export function BottomNav() {
   const [moreOpen, setMoreOpen] = useState(false);
 
   const isActive = (href: string) =>
-    href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+    href === "/"
+      ? pathname === "/"
+      : pathname === href || pathname.startsWith(`${href}/`);
 
-  const moreActive = isActive("/feedback");
+  const moreActive =
+    isActive("/social") || isActive("/profile") || isActive("/feedback");
 
   return (
     <>
@@ -53,6 +58,32 @@ export function BottomNav() {
             </button>
           </div>
           <div className="flex flex-col gap-1">
+            <Link
+              href="/social"
+              onClick={() => setMoreOpen(false)}
+              className={cn(
+                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                isActive("/social")
+                  ? "bg-violet-50 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300"
+                  : "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800",
+              )}
+            >
+              <Users className="h-4.5 w-4.5 text-violet-600 dark:text-violet-400" />
+              <span>Soziales & Freunde</span>
+            </Link>
+            <Link
+              href="/profile"
+              onClick={() => setMoreOpen(false)}
+              className={cn(
+                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                isActive("/profile")
+                  ? "bg-violet-50 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300"
+                  : "text-zinc-700 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800",
+              )}
+            >
+              <UserCog className="h-4.5 w-4.5 text-fuchsia-600 dark:text-fuchsia-400" />
+              <span>Profil & Einstellungen</span>
+            </Link>
             <Link
               href="/feedback"
               onClick={() => setMoreOpen(false)}
@@ -89,16 +120,16 @@ export function BottomNav() {
           </Link>
 
           <Link
-            href="/messages"
+            href="/news"
             className={cn(
               "flex flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium transition-colors",
-              isActive("/messages")
+              isActive("/news")
                 ? "text-violet-600 dark:text-violet-400"
                 : "text-zinc-500 dark:text-zinc-400",
             )}
           >
-            <MessageCircle className="h-5 w-5" />
-            <span>Chats</span>
+            <Newspaper className="h-5 w-5" />
+            <span>News</span>
           </Link>
 
           <div className="flex items-center justify-center">
@@ -112,16 +143,16 @@ export function BottomNav() {
           </div>
 
           <Link
-            href="/profile"
+            href="/messages"
             className={cn(
               "flex flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium transition-colors",
-              isActive("/profile")
+              isActive("/messages")
                 ? "text-violet-600 dark:text-violet-400"
                 : "text-zinc-500 dark:text-zinc-400",
             )}
           >
-            <UserCog className="h-5 w-5" />
-            <span>Profil</span>
+            <MessageCircle className="h-5 w-5" />
+            <span>Chats</span>
           </Link>
 
           <button

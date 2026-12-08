@@ -2,11 +2,25 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Lock, MessageCircle, MessagesSquare, Send, Users } from "lucide-react";
+import {
+  CornerUpLeft,
+  Lock,
+  MessageCircle,
+  MessagesSquare,
+  Send,
+  Users,
+} from "lucide-react";
 import type { PollOption } from "@/types/database";
 import { createClient } from "@/lib/supabase/client";
 import { formatRelativeTime, getOptionColor } from "@/lib/poll-utils";
 import { getInitials } from "@/components/app-shell/nav-items";
+import {
+  QuotedMessageBubble,
+  ReplyComposerBar,
+  scrollToQuotedElement,
+  useSwipeToReply,
+  type ReplyTarget,
+} from "@/components/chat/ReplyPreview";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { cn } from "@/lib/utils";
@@ -20,6 +34,9 @@ interface CommentRow {
   author_display_name: string | null;
   author_avatar_url: string | null;
   author_option_id: string | null;
+  reply_to_id: string | null;
+  reply_body: string | null;
+  reply_author_name: string | null;
 }
 
 interface CommentsSectionProps {
@@ -31,6 +48,111 @@ interface CommentsSectionProps {
 
 type TabKey = "public" | "faction" | "dm";
 
+function CommentItem({
+  comment,
+  currentUser,
+  votedMeta,
+  onReply,
+}: {
+  comment: CommentRow;
+  currentUser: { id: string } | null;
+  votedMeta: { label: string; color: string } | null;
+  onReply: (target: ReplyTarget) => void;
+}) {
+  const displayName =
+    comment.author_display_name?.trim() || `@${comment.author_username}`;
+  const isSelf = currentUser?.id === comment.author_id;
+
+  const swipeHandlers = useSwipeToReply(() => {
+    if (!currentUser) return;
+    onReply({
+      id: comment.id,
+      authorName: displayName,
+      body: comment.body,
+    });
+  });
+
+  return (
+    <li
+      id={`comment-${comment.id}`}
+      {...swipeHandlers}
+      className="flex items-start gap-3 rounded-2xl border border-zinc-200/70 bg-zinc-50/50 p-3.5 transition-shadow dark:border-zinc-800/80 dark:bg-zinc-950/40"
+    >
+      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-fuchsia-600 text-[11px] font-semibold text-white">
+        {getInitials(displayName)}
+      </div>
+
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            {isSelf || !currentUser ? (
+              <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                {displayName}
+                {isSelf && (
+                  <span className="ml-1 text-[11px] font-normal text-zinc-400">
+                    (Du)
+                  </span>
+                )}
+              </span>
+            ) : (
+              <Link
+                href={`/messages/${comment.author_id}`}
+                title="Private Nachricht senden"
+                className="text-xs font-semibold text-zinc-900 hover:text-violet-600 hover:underline dark:text-zinc-100 dark:hover:text-violet-400"
+              >
+                {displayName}
+              </Link>
+            )}
+
+            {votedMeta && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-white px-2 py-0.5 text-[10px] font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: votedMeta.color }}
+                />
+                <span className="max-w-[140px] truncate">{votedMeta.label}</span>
+              </span>
+            )}
+
+            <span className="text-[11px] text-zinc-400">
+              {formatRelativeTime(comment.created_at)}
+            </span>
+          </div>
+
+          {currentUser && (
+            <button
+              type="button"
+              onClick={() =>
+                onReply({
+                  id: comment.id,
+                  authorName: displayName,
+                  body: comment.body,
+                })
+              }
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-zinc-500 transition hover:bg-zinc-200/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 cursor-pointer"
+            >
+              <CornerUpLeft className="h-3 w-3" />
+              <span>Antworten</span>
+            </button>
+          )}
+        </div>
+
+        {comment.reply_to_id && comment.reply_body && (
+          <QuotedMessageBubble
+            authorName={comment.reply_author_name ?? "Nachricht"}
+            body={comment.reply_body}
+            onClick={() => scrollToQuotedElement(`comment-${comment.reply_to_id}`)}
+          />
+        )}
+
+        <p className="whitespace-pre-wrap break-words text-sm text-zinc-800 dark:text-zinc-200">
+          {comment.body}
+        </p>
+      </div>
+    </li>
+  );
+}
+
 export function CommentsSection({
   pollId,
   options,
@@ -41,6 +163,7 @@ export function CommentsSection({
   const [comments, setComments] = useState<CommentRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [body, setBody] = useState("");
+  const [replyTarget, setReplyTarget] = useState<ReplyTarget | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -87,6 +210,7 @@ export function CommentsSection({
   useEffect(() => {
     if (activeTab === "dm") return;
     setError(null);
+    setReplyTarget(null);
     void fetchComments(activeTab);
 
     if (activeTab === "faction" && !factionUnlocked) return;
@@ -134,11 +258,16 @@ export function CommentsSection({
     setSubmitting(true);
     setError(null);
 
+    const parentComment = replyTarget
+      ? comments.find((c) => c.id === replyTarget.id)
+      : null;
+
     const { error: insertError } = await supabase.from("comments").insert({
       poll_id: pollId,
       author_id: currentUser.id,
       scope: activeTab,
       body: trimmed,
+      reply_to_id: replyTarget?.id ?? null,
     });
 
     setSubmitting(false);
@@ -148,7 +277,22 @@ export function CommentsSection({
       return;
     }
 
+    if (parentComment && parentComment.author_id !== currentUser.id) {
+      void fetch("/api/push/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          recipientIds: [parentComment.author_id],
+          category: "replies",
+          title: "Neue Antwort auf deinen Kommentar",
+          body: trimmed.slice(0, 120),
+          url: `/poll/${pollId}`,
+        }),
+      }).catch(() => {});
+    }
+
     setBody("");
+    setReplyTarget(null);
     await fetchComments(activeTab);
   }
 
@@ -284,6 +428,12 @@ export function CommentsSection({
 
             {currentUser ? (
               <form onSubmit={handleSubmit} className="flex flex-col gap-2">
+                {replyTarget && (
+                  <ReplyComposerBar
+                    replyTarget={replyTarget}
+                    onCancel={() => setReplyTarget(null)}
+                  />
+                )}
                 <textarea
                   rows={2}
                   maxLength={2000}
@@ -305,7 +455,8 @@ export function CommentsSection({
                 />
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] text-zinc-400">
-                    {body.trim().length}/2000
+                    {body.trim().length}/2000 · Tipp: Nach rechts wischen zum
+                    Zitieren
                   </span>
                   <Button
                     type="submit"
@@ -344,63 +495,18 @@ export function CommentsSection({
             ) : (
               <ul className="space-y-3">
                 {comments.map((c) => {
-                  const displayName =
-                    c.author_display_name?.trim() || `@${c.author_username}`;
-                  const isSelf = currentUser?.id === c.author_id;
                   const votedMeta = c.author_option_id
-                    ? optionLookup.get(c.author_option_id)
+                    ? optionLookup.get(c.author_option_id) ?? null
                     : null;
 
                   return (
-                    <li
+                    <CommentItem
                       key={c.id}
-                      className="flex items-start gap-3 rounded-2xl border border-zinc-200/70 bg-zinc-50/50 p-3.5 dark:border-zinc-800/80 dark:bg-zinc-950/40"
-                    >
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-fuchsia-600 text-[11px] font-semibold text-white">
-                        {getInitials(displayName)}
-                      </div>
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          {isSelf || !currentUser ? (
-                            <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                              {displayName}
-                              {isSelf && (
-                                <span className="ml-1 text-[11px] font-normal text-zinc-400">
-                                  (Du)
-                                </span>
-                              )}
-                            </span>
-                          ) : (
-                            <Link
-                              href={`/messages/${c.author_id}`}
-                              title="Private Nachricht senden"
-                              className="text-xs font-semibold text-zinc-900 hover:text-violet-600 hover:underline dark:text-zinc-100 dark:hover:text-violet-400"
-                            >
-                              {displayName}
-                            </Link>
-                          )}
-
-                          {votedMeta && (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-zinc-200 bg-white px-2 py-0.5 text-[10px] font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
-                              <span
-                                className="h-2 w-2 rounded-full"
-                                style={{ backgroundColor: votedMeta.color }}
-                              />
-                              <span className="max-w-[140px] truncate">
-                                {votedMeta.label}
-                              </span>
-                            </span>
-                          )}
-
-                          <span className="text-[11px] text-zinc-400">
-                            {formatRelativeTime(c.created_at)}
-                          </span>
-                        </div>
-                        <p className="whitespace-pre-wrap break-words text-sm text-zinc-800 dark:text-zinc-200">
-                          {c.body}
-                        </p>
-                      </div>
-                    </li>
+                      comment={c}
+                      currentUser={currentUser}
+                      votedMeta={votedMeta}
+                      onReply={setReplyTarget}
+                    />
                   );
                 })}
               </ul>

@@ -59,6 +59,7 @@ export function CreatePollForm({
   const [endsAtInput, setEndsAtInput] = useState<string>("");
   const [minDateStr, setMinDateStr] = useState<string>("");
   const [voterListPublic, setVoterListPublic] = useState(false);
+  const [allowCustomAnswers, setAllowCustomAnswers] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -228,6 +229,7 @@ export function CreatePollForm({
           p_ends_at: endsAtIso,
           p_voter_list_public: voterListPublic,
           p_options: uploadedOptions,
+          p_allow_custom_answers: allowCustomAnswers,
         },
       );
 
@@ -518,6 +520,20 @@ export function CreatePollForm({
             <span className="text-sm text-zinc-800 dark:text-zinc-200">
               Stimmenliste öffentlich machen (zeigt Namen der Voter pro Seite,
               sofern deren Account-Setting es erlaubt)
+            </span>
+          </label>
+
+          <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-zinc-200/80 bg-zinc-50/60 p-4 dark:border-zinc-800 dark:bg-zinc-950/50">
+            <input
+              type="checkbox"
+              checked={allowCustomAnswers}
+              onChange={(e) => setAllowCustomAnswers(e.target.checked)}
+              disabled={disabled || submitting}
+              className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-violet-600 focus:ring-violet-500"
+            />
+            <span className="text-sm text-zinc-800 dark:text-zinc-200">
+              Eigene Antworten erlauben (Teilnehmende können zusätzlich eine
+              individuelle Antwort im YouTube-Kommentar-Stil verfassen & liken)
             </span>
           </label>
         </CardContent>

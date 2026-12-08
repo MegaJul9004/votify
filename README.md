@@ -52,6 +52,7 @@ npm install
    - [`supabase/migrations/0002_features.sql`](supabase/migrations/0002_features.sql)
    - [`supabase/migrations/0003_grants.sql`](supabase/migrations/0003_grants.sql)
    - [`supabase/migrations/0004_guest_voting.sql`](supabase/migrations/0004_guest_voting.sql)
+   - [`supabase/migrations/0005_social_and_extensions.sql`](supabase/migrations/0005_social_and_extensions.sql)
 
 ### 3. Umgebungsvariablen konfigurieren
 
@@ -65,6 +66,10 @@ Trage deine Werte aus *Supabase → Project Settings → API* in `.env.local` ei
 NEXT_PUBLIC_SUPABASE_URL=https://dein-projekt.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=dein-anon-key
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
+# Optional für Web-Push-Benachrichtigungen (npx web-push generate-vapid-keys):
+NEXT_PUBLIC_VAPID_PUBLIC_KEY=
+VAPID_PRIVATE_KEY=
+VAPID_SUBJECT=mailto:admin@votify.app
 ```
 
 ### 4. Supabase Auth & OAuth-Provider einrichten

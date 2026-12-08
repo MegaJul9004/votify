@@ -1,9 +1,22 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Eye, HeartHandshake, LogOut, Palette, User } from "lucide-react";
+import {
+  Bell,
+  Check,
+  Eye,
+  HeartHandshake,
+  LogOut,
+  MessageSquareLock,
+  Palette,
+  ShieldBan,
+  User,
+} from "lucide-react";
 import { signOut } from "@/app/(auth)/actions";
-import { updateSettings } from "@/app/(app)/profile/actions";
+import {
+  unblockUserAction,
+  updateSettings,
+} from "@/app/(app)/profile/actions";
 import { getInitials } from "@/components/app-shell/nav-items";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/Button";
@@ -16,6 +29,14 @@ import {
 } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { Switch } from "@/components/ui/Switch";
+import { cn } from "@/lib/utils";
+
+export interface BlockedUserEntry {
+  userId: string;
+  username: string;
+  displayName: string | null;
+  blockLevel: "full" | "dm_only";
+}
 
 interface SettingsFormProps {
   username: string;
@@ -23,7 +44,24 @@ interface SettingsFormProps {
   initialDisplayName: string;
   initialShowNameDefault: boolean;
   initialAdsEnabled: boolean;
+  initialDmPrivacy: "everyone" | "friends";
+  initialPushEnabled: boolean;
+  initialPushChats: boolean;
+  initialPushReplies: boolean;
+  initialPushTrends: boolean;
+  initialBlockedUsers: BlockedUserEntry[];
   disabled?: boolean;
+}
+
+function urlBase64ToUint8Array(base64String: string): Uint8Array {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; i++) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
 }
 
 export function SettingsForm({
@@ -32,12 +70,28 @@ export function SettingsForm({
   initialDisplayName,
   initialShowNameDefault,
   initialAdsEnabled,
+  initialDmPrivacy,
+  initialPushEnabled,
+  initialPushChats,
+  initialPushReplies,
+  initialPushTrends,
+  initialBlockedUsers,
   disabled = false,
 }: SettingsFormProps) {
   const [displayName, setDisplayName] = useState(initialDisplayName);
   const [savedDisplayName, setSavedDisplayName] = useState(initialDisplayName);
   const [showNameDefault, setShowNameDefault] = useState(initialShowNameDefault);
   const [adsEnabled, setAdsEnabled] = useState(initialAdsEnabled);
+  const [dmPrivacy, setDmPrivacy] = useState<"everyone" | "friends">(
+    initialDmPrivacy,
+  );
+
+  const [pushEnabled, setPushEnabled] = useState(initialPushEnabled);
+  const [pushChats, setPushChats] = useState(initialPushChats);
+  const [pushReplies, setPushReplies] = useState(initialPushReplies);
+  const [pushTrends, setPushTrends] = useState(initialPushTrends);
+  const [blockedUsers, setBlockedUsers] =
+    useState<BlockedUserEntry[]>(initialBlockedUsers);
 
   const [savingName, setSavingName] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -93,6 +147,150 @@ export function SettingsForm({
     );
   }
 
+  async function handleDmPrivacyChange(nextValue: "everyone" | "friends") {
+    if (disabled || nextValue === dmPrivacy) return;
+    const prev = dmPrivacy;
+    setDmPrivacy(nextValue);
+    setErrorMessage(null);
+
+    const res = await updateSettings({ dm_privacy: nextValue });
+    if (!res.ok) {
+      setDmPrivacy(prev);
+      setErrorMessage(res.error ?? "Einstellung konnte nicht gespeichert werden.");
+      return;
+    }
+    showSavedNotice("Kontakt-Privatsphäre gespeichert");
+  }
+
+  async function handleToggleMasterPush(nextValue: boolean) {
+    if (disabled) return;
+    const prev = pushEnabled;
+    setErrorMessage(null);
+
+    if (nextValue) {
+      if (
+        typeof window === "undefined" ||
+        !("serviceWorker" in navigator) ||
+        !("PushManager" in window) ||
+        typeof Notification === "undefined"
+      ) {
+        setErrorMessage(
+          "Dieser Browser unterstützt leider keine Web-Push-Benachrichtigungen.",
+        );
+        return;
+      }
+
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        setErrorMessage(
+          "Bitte erlaube Benachrichtigungen in deinen Browser-Einstellungen.",
+        );
+        return;
+      }
+
+      const vapidPublicKey =
+        process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY?.trim() ?? "";
+
+      try {
+        const reg = await navigator.serviceWorker.register("/sw.js");
+        if (vapidPublicKey) {
+          const existing = await reg.pushManager.getSubscription();
+          const sub =
+            existing ??
+            (await reg.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: urlBase64ToUint8Array(
+                vapidPublicKey,
+              ) as BufferSource,
+            }));
+
+          await fetch("/api/push/subscribe", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(sub.toJSON()),
+          });
+        }
+      } catch {
+        setErrorMessage(
+          "Push-Registrierung fehlgeschlagen. Prüfe ggf. deine VAPID-Keys.",
+        );
+        return;
+      }
+    } else if (
+      typeof window !== "undefined" &&
+      "serviceWorker" in navigator
+    ) {
+      try {
+        const reg = await navigator.serviceWorker.getRegistration("/sw.js");
+        const sub = await reg?.pushManager.getSubscription();
+        if (sub) {
+          await fetch("/api/push/subscribe", {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ endpoint: sub.endpoint }),
+          });
+          await sub.unsubscribe();
+        }
+      } catch {
+        // ignore unsubscribe errors
+      }
+    }
+
+    setPushEnabled(nextValue);
+    const res = await updateSettings({ push_enabled: nextValue });
+    if (!res.ok) {
+      setPushEnabled(prev);
+      setErrorMessage(res.error ?? "Einstellung konnte nicht gespeichert werden.");
+      return;
+    }
+    showSavedNotice(
+      nextValue
+        ? "Push-Benachrichtigungen aktiviert"
+        : "Push-Benachrichtigungen deaktiviert",
+    );
+  }
+
+  async function handleTogglePushCategory(
+    key: "push_chats" | "push_replies" | "push_trends",
+    nextValue: boolean,
+  ) {
+    if (disabled) return;
+    const setter =
+      key === "push_chats"
+        ? setPushChats
+        : key === "push_replies"
+          ? setPushReplies
+          : setPushTrends;
+    const prev =
+      key === "push_chats"
+        ? pushChats
+        : key === "push_replies"
+          ? pushReplies
+          : pushTrends;
+
+    setter(nextValue);
+    const res = await updateSettings({ [key]: nextValue });
+    if (!res.ok) {
+      setter(prev);
+      setErrorMessage(res.error ?? "Einstellung konnte nicht gespeichert werden.");
+      return;
+    }
+    showSavedNotice("Benachrichtigungs-Kategorie gespeichert");
+  }
+
+  async function handleUnblock(userId: string) {
+    if (disabled) return;
+    const prev = blockedUsers;
+    setBlockedUsers((list) => list.filter((u) => u.userId !== userId));
+    const res = await unblockUserAction(userId);
+    if (!res.ok) {
+      setBlockedUsers(prev);
+      setErrorMessage(res.error ?? "Blockierung konnte nicht aufgehoben werden.");
+      return;
+    }
+    showSavedNotice("Blockierung aufgehoben");
+  }
+
   async function handleSaveDisplayName(e: React.FormEvent) {
     e.preventDefault();
     if (disabled || savingName) return;
@@ -129,7 +327,7 @@ export function SettingsForm({
             Profil & Einstellungen
           </h1>
           <p className="text-sm text-zinc-500 dark:text-zinc-400">
-            Verwalte dein Konto, deine Privatsphäre und deine Darstellung.
+            Verwalte dein Konto, deine Privatsphäre, Benachrichtigungen und Darstellung.
           </p>
         </div>
 
@@ -250,6 +448,211 @@ export function SettingsForm({
               disabled={disabled}
             />
           </div>
+        </CardContent>
+      </Card>
+
+      {/* Kontakt-Privatsphäre */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <MessageSquareLock className="h-4.5 w-4.5 text-violet-600 dark:text-violet-400" />
+            <CardTitle>Kontakt-Privatsphäre</CardTitle>
+          </div>
+          <CardDescription>
+            Wer darf mir Direktnachrichten senden?
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => void handleDmPrivacyChange("everyone")}
+              disabled={disabled}
+              className={cn(
+                "rounded-2xl border p-4 text-left transition cursor-pointer",
+                dmPrivacy === "everyone"
+                  ? "border-violet-500 bg-violet-50/70 ring-2 ring-violet-500/20 dark:border-violet-400 dark:bg-violet-950/40"
+                  : "border-zinc-200 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900",
+              )}
+            >
+              <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                Jeder
+              </p>
+              <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                Alle registrierten Votify-Nutzer können dir schreiben.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleDmPrivacyChange("friends")}
+              disabled={disabled}
+              className={cn(
+                "rounded-2xl border p-4 text-left transition cursor-pointer",
+                dmPrivacy === "friends"
+                  ? "border-violet-500 bg-violet-50/70 ring-2 ring-violet-500/20 dark:border-violet-400 dark:bg-violet-950/40"
+                  : "border-zinc-200 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900",
+              )}
+            >
+              <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                Nur Freunde
+              </p>
+              <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                Nur angenommene Freunde dürfen dir Direktnachrichten senden.
+              </p>
+            </button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Benachrichtigungen (Web Push) */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <Bell className="h-4.5 w-4.5 text-violet-600 dark:text-violet-400" />
+            <CardTitle>Benachrichtigungen (Web Push)</CardTitle>
+          </div>
+          <CardDescription>
+            Steuere Push-Benachrichtigungen komplett oder gezielt nach Kategorie.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-violet-200/80 bg-violet-50/50 p-4 dark:border-violet-800/40 dark:bg-violet-950/20">
+            <div className="space-y-0.5">
+              <label
+                htmlFor="switch-push-master"
+                className="block text-sm font-semibold text-zinc-900 dark:text-zinc-100 cursor-pointer"
+              >
+                Push-Benachrichtigungen aktivieren
+              </label>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                Hauptschalter für dieses Gerät & dein Konto.
+              </p>
+            </div>
+            <Switch
+              id="switch-push-master"
+              checked={pushEnabled}
+              onCheckedChange={handleToggleMasterPush}
+              disabled={disabled}
+            />
+          </div>
+
+          <div className="space-y-2 pt-1">
+            <div className="flex items-center justify-between gap-4 rounded-xl border border-zinc-200/80 px-4 py-3 dark:border-zinc-800">
+              <div>
+                <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                  Chats & Gruppenchats
+                </p>
+                <p className="text-xs text-zinc-500">
+                  Bei neuen Direktnachrichten und Gruppen-Nachrichten
+                </p>
+              </div>
+              <Switch
+                checked={pushChats}
+                onCheckedChange={(v) =>
+                  void handleTogglePushCategory("push_chats", v)
+                }
+                disabled={disabled || !pushEnabled}
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-4 rounded-xl border border-zinc-200/80 px-4 py-3 dark:border-zinc-800">
+              <div>
+                <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                  Kommentar-Antworten
+                </p>
+                <p className="text-xs text-zinc-500">
+                  Wenn jemand auf deinen Kommentar unter einem Voting antwortet
+                </p>
+              </div>
+              <Switch
+                checked={pushReplies}
+                onCheckedChange={(v) =>
+                  void handleTogglePushCategory("push_replies", v)
+                }
+                disabled={disabled || !pushEnabled}
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-4 rounded-xl border border-zinc-200/80 px-4 py-3 dark:border-zinc-800">
+              <div>
+                <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                  News & Heiße Abstimmungen
+                </p>
+                <p className="text-xs text-zinc-500">
+                  Hinweise bei besonders aktiven Trend-Abstimmungen
+                </p>
+              </div>
+              <Switch
+                checked={pushTrends}
+                onCheckedChange={(v) =>
+                  void handleTogglePushCategory("push_trends", v)
+                }
+                disabled={disabled || !pushEnabled}
+              />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Blockierte Nutzer */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <ShieldBan className="h-4.5 w-4.5 text-rose-600 dark:text-rose-400" />
+            <CardTitle>Blockierte Nutzer ({blockedUsers.length})</CardTitle>
+          </div>
+          <CardDescription>
+            Verwalte Nutzer, die du komplett oder nur für Privatnachrichten gesperrt hast.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {blockedUsers.length === 0 ? (
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">
+              Du hast aktuell niemanden blockiert.
+            </p>
+          ) : (
+            <ul className="space-y-2.5">
+              {blockedUsers.map((u) => {
+                const name = u.displayName?.trim() || `@${u.username}`;
+                return (
+                  <li
+                    key={u.userId}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200/80 p-3 dark:border-zinc-800"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                        {name}{" "}
+                        <span className="text-xs font-normal text-zinc-400">
+                          @{u.username}
+                        </span>
+                      </p>
+                      <span
+                        className={cn(
+                          "mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-medium",
+                          u.blockLevel === "full"
+                            ? "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
+                            : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
+                        )}
+                      >
+                        {u.blockLevel === "full"
+                          ? "Komplett blockiert (Vollständige Sperre)"
+                          : "Privatnachrichten blockiert (Nur DMs sperren)"}
+                      </span>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void handleUnblock(u.userId)}
+                    >
+                      Entblocken
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </CardContent>
       </Card>
 

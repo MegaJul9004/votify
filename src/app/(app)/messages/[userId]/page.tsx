@@ -60,30 +60,41 @@ export default async function DirectMessageChatPage({
     redirect("/messages");
   }
 
-  const { data: otherProfile } = await supabase
-    .from("profiles")
-    .select("id, username, display_name, avatar_url")
-    .eq("id", userId)
-    .maybeSingle();
+  const [{ data: otherProfile }, { data: messages }, { data: blockRow }] =
+    await Promise.all([
+      supabase
+        .from("profiles")
+        .select("id, username, display_name, avatar_url, e2ee_public_key")
+        .eq("id", userId)
+        .maybeSingle(),
+      supabase
+        .from("direct_messages")
+        .select(
+          "id, sender_id, recipient_id, body, reply_to_id, is_encrypted, iv, created_at, read_at",
+        )
+        .or(
+          `and(sender_id.eq.${user.id},recipient_id.eq.${userId}),and(sender_id.eq.${userId},recipient_id.eq.${user.id})`,
+        )
+        .order("created_at", { ascending: true })
+        .limit(200),
+      supabase
+        .from("user_blocks")
+        .select("block_level")
+        .eq("blocker_id", user.id)
+        .eq("blocked_id", userId)
+        .maybeSingle(),
+    ]);
 
   if (!otherProfile) {
     notFound();
   }
-
-  const { data: messages } = await supabase
-    .from("direct_messages")
-    .select("id, sender_id, recipient_id, body, created_at, read_at")
-    .or(
-      `and(sender_id.eq.${user.id},recipient_id.eq.${userId}),and(sender_id.eq.${userId},recipient_id.eq.${user.id})`,
-    )
-    .order("created_at", { ascending: true })
-    .limit(200);
 
   return (
     <ChatWindow
       currentUserId={user.id}
       otherUser={otherProfile}
       initialMessages={messages ?? []}
+      initialBlockLevel={blockRow?.block_level ?? null}
     />
   );
 }

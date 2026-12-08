@@ -8,8 +8,10 @@ import {
   LogIn,
   MessageCircle,
   MessageSquareHeart,
+  Newspaper,
   PlusCircle,
   UserCog,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import { Logo } from "@/components/ui/Logo";
@@ -24,7 +26,9 @@ import {
 
 const ICONS: Record<NavKey, LucideIcon> = {
   dashboard: Flame,
+  news: Newspaper,
   create: PlusCircle,
+  social: Users,
   messages: MessageCircle,
   feedback: MessageSquareHeart,
   credits: Award,

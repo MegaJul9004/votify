@@ -103,19 +103,23 @@ export default async function PollDetailPage({
   let myVote: string | null = null;
   let defaultShowName = true;
   let adsEnabled = false;
+  let friendVotes: VoterEntry[] = [];
 
   if (user) {
-    const [{ data: voteOptionId }, { data: userProfile }] = await Promise.all([
-      supabase.rpc("get_my_vote", { p_poll_id: poll.id }),
-      supabase
-        .from("profiles")
-        .select("show_name_default, ads_enabled")
-        .eq("id", user.id)
-        .maybeSingle(),
-    ]);
+    const [{ data: voteOptionId }, { data: userProfile }, { data: friendVotesData }] =
+      await Promise.all([
+        supabase.rpc("get_my_vote", { p_poll_id: poll.id }),
+        supabase
+          .from("profiles")
+          .select("show_name_default, ads_enabled")
+          .eq("id", user.id)
+          .maybeSingle(),
+        supabase.rpc("get_poll_friend_votes", { p_poll_id: poll.id }),
+      ]);
     myVote = voteOptionId ?? null;
     defaultShowName = userProfile?.show_name_default ?? true;
     adsEnabled = userProfile?.ads_enabled ?? false;
+    friendVotes = (friendVotesData ?? []) as VoterEntry[];
   }
 
   let voters: VoterEntry[] = [];
@@ -144,6 +148,7 @@ export default async function PollDetailPage({
         }))}
         initialMyVote={myVote}
         initialVoters={voters}
+        friendVotes={friendVotes}
         currentUser={user ? { id: user.id } : null}
         defaultShowName={defaultShowName}
       />
