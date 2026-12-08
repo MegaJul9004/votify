@@ -351,6 +351,8 @@ export type Database = {
           reply_to_id: string | null;
           is_encrypted: boolean;
           iv: string | null;
+          edited_at: string | null;
+          deleted_at: string | null;
           created_at: string;
           read_at: string | null;
         };
@@ -362,6 +364,8 @@ export type Database = {
           reply_to_id?: string | null;
           is_encrypted?: boolean;
           iv?: string | null;
+          edited_at?: string | null;
+          deleted_at?: string | null;
           created_at?: string;
           read_at?: string | null;
         };
@@ -373,6 +377,8 @@ export type Database = {
           reply_to_id?: string | null;
           is_encrypted?: boolean;
           iv?: string | null;
+          edited_at?: string | null;
+          deleted_at?: string | null;
           created_at?: string;
           read_at?: string | null;
         };
@@ -439,6 +445,8 @@ export type Database = {
           sender_id: string;
           body: string;
           reply_to_id: string | null;
+          edited_at: string | null;
+          deleted_at: string | null;
           created_at: string;
         };
         Insert: {
@@ -447,6 +455,8 @@ export type Database = {
           sender_id: string;
           body: string;
           reply_to_id?: string | null;
+          edited_at?: string | null;
+          deleted_at?: string | null;
           created_at?: string;
         };
         Update: {
@@ -455,6 +465,8 @@ export type Database = {
           sender_id?: string;
           body?: string;
           reply_to_id?: string | null;
+          edited_at?: string | null;
+          deleted_at?: string | null;
           created_at?: string;
         };
         Relationships: [];
@@ -708,6 +720,8 @@ export type Database = {
           reply_to_id: string | null;
           reply_body: string | null;
           reply_sender_name: string | null;
+          edited_at: string | null;
+          deleted_at: string | null;
           created_at: string;
         }[];
       };

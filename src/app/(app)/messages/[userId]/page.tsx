@@ -70,7 +70,7 @@ export default async function DirectMessageChatPage({
       supabase
         .from("direct_messages")
         .select(
-          "id, sender_id, recipient_id, body, reply_to_id, is_encrypted, iv, created_at, read_at",
+          "id, sender_id, recipient_id, body, reply_to_id, is_encrypted, iv, edited_at, deleted_at, created_at, read_at",
         )
         .or(
           `and(sender_id.eq.${user.id},recipient_id.eq.${userId}),and(sender_id.eq.${userId},recipient_id.eq.${user.id})`,

@@ -1,13 +1,18 @@
 "use client";
 
 import { useRef } from "react";
-import { CornerUpLeft, X } from "lucide-react";
+import { CornerUpLeft, Pencil, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface ReplyTarget {
   id: string;
   authorName: string;
   body: string;
+}
+
+export interface EditTarget {
+  id: string;
+  originalBody: string;
 }
 
 export function ReplyComposerBar({
@@ -33,6 +38,36 @@ export function ReplyComposerBar({
         onClick={onCancel}
         aria-label="Zitat-Antwort abbrechen"
         className="shrink-0 rounded-lg p-1 text-zinc-400 transition hover:bg-violet-100 hover:text-zinc-700 dark:hover:bg-violet-900/50 dark:hover:text-zinc-200 cursor-pointer"
+      >
+        <X className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+}
+
+export function EditComposerBar({
+  editTarget,
+  onCancel,
+}: {
+  editTarget: EditTarget;
+  onCancel: () => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2 rounded-xl border-l-4 border-amber-500 bg-amber-50/80 px-3 py-2 text-xs dark:border-amber-400 dark:bg-amber-950/40">
+      <div className="min-w-0 flex-1">
+        <p className="flex items-center gap-1 font-semibold text-amber-800 dark:text-amber-300">
+          <Pencil className="h-3 w-3 shrink-0" />
+          <span>Nachricht bearbeiten</span>
+        </p>
+        <p className="truncate text-zinc-600 dark:text-zinc-400">
+          {editTarget.originalBody}
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={onCancel}
+        aria-label="Bearbeitung abbrechen"
+        className="shrink-0 rounded-lg p-1 text-zinc-400 transition hover:bg-amber-100 hover:text-zinc-700 dark:hover:bg-amber-900/50 dark:hover:text-zinc-200 cursor-pointer"
       >
         <X className="h-3.5 w-3.5" />
       </button>

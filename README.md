@@ -53,6 +53,7 @@ npm install
    - [`supabase/migrations/0003_grants.sql`](supabase/migrations/0003_grants.sql)
    - [`supabase/migrations/0004_guest_voting.sql`](supabase/migrations/0004_guest_voting.sql)
    - [`supabase/migrations/0005_social_and_extensions.sql`](supabase/migrations/0005_social_and_extensions.sql)
+   - [`supabase/migrations/0006_message_edit_delete.sql`](supabase/migrations/0006_message_edit_delete.sql)
 
 ### 3. Umgebungsvariablen konfigurieren
 
